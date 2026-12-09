@@ -1,0 +1,46 @@
+# Contributing to cppward
+
+## Human in control
+
+A human is in control of everything that reaches this repository. Nothing is submitted
+automatically.
+
+- AI agents and other automation may edit files in a working copy. They commit, push or open a
+  pull request only when a human explicitly asks for that specific action, each time.
+- Automation never merges a pull request, never enables auto-merge and never pushes to `master`.
+- Commits carry no AI co-author or attribution trailers. The human who asks for a commit is its
+  author and is responsible for it.
+- No bots that open, approve or merge pull requests on their own.
+
+## Workflow
+
+1. Update `master` and create a branch from it. Never commit to `master` directly.
+
+   | Prefix | Use for |
+   |--------|---------|
+   | `feat/<topic>` | New functionality |
+   | `fix/<topic>` | Bug fixes |
+   | `hotfix/<topic>` | Urgent fixes to a released version |
+   | `docs/<topic>` | Documentation only |
+
+2. Make the change, following [docs/CodingStandards.md](docs/CodingStandards.md).
+3. Build it (`bootstrap.bat` or `bootstrap.sh`, then `cmake --build build`) and run the tests
+   once there are any.
+4. Review everything yourself before you ask anyone else to: read the whole diff, including
+   files you did not mean to change, and check it against the checklist in section 12 of the
+   coding standards.
+5. Push the branch and open a pull request against `master`. Say what changed and why.
+6. A reviewer reads the whole change. Every comment is resolved before merge.
+7. The pull request is squashed and merged by a human. Delete the branch afterwards.
+
+## Commits
+
+- One logical change per commit, with a message that says what changed and why.
+- Keep the repository's line endings (see `.gitattributes`): CRLF, except `*.sh`, which is LF.
+- Do not commit build output (`bin/`, `build/`) or IDE files; `.gitignore` covers them.
+- No emojis in code, comments, commit messages, documentation or pull requests.
+
+## Decisions
+
+Significant design decisions are recorded as an ADR in [docs/adr/](docs/adr/README.md) and added
+to its index in the same pull request.

@@ -1,0 +1,11 @@
+# Text files are stored normalised and checked out with CRLF.
+* text=auto eol=crlf
+
+# Shell scripts must keep LF so they run on Linux.
+*.sh text eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.ico binary
+*.pdf binary
