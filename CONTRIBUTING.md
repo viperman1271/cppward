@@ -34,12 +34,14 @@ automatically.
    ```
 3. Build it (`bootstrap.bat` or `bootstrap.sh`, then `cmake --build build`) and run the tests
    once there are any.
-4. Review everything yourself before you ask anyone else to: read the whole diff, including
+4. Lint it with `cmake -P cmake/lint.cmake` (needs LLVM 20 or newer on `PATH`) and fix every
+   finding; `cmake --build build --target format` applies clang-format.
+5. Review everything yourself before you ask anyone else to: read the whole diff, including
    files you did not mean to change, and check it against the checklist in section 12 of the
    coding standards.
-5. Push the branch and open a pull request against `master`. Say what changed and why.
-6. A reviewer reads the whole change. Every comment is resolved before merge.
-7. The pull request is squashed and merged by a human. Delete the branch afterwards.
+6. Push the branch and open a pull request against `master`. Say what changed and why.
+7. A reviewer reads the whole change. Every comment is resolved before merge.
+8. The pull request is squashed and merged by a human. Delete the branch afterwards.
 
 ## Commits
 

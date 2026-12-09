@@ -27,6 +27,7 @@ cppward is a set of custom clang-tidy checks that catch C++ safety bugs. It is c
 
 ## Build
 - `bootstrap.bat` (Windows) or `bootstrap.sh` (Linux), then `cmake --build build`. Requires `VCPKG_ROOT`. Output goes to `bin/`.
+- Lint with `cmake -P cmake/lint.cmake` (or `cmake --build build --target lint`) before asking for a review; `cmake --build build --target format` applies clang-format. Needs LLVM 20+ on `PATH`. See docs/adr/0002-linting.md.
 
 ## Git
 - Branches: `feat/<topic>`, `fix/<topic>`, `hotfix/<topic>`, `docs/<topic>` (documentation only), created from `master`.

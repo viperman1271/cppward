@@ -9,3 +9,4 @@ Each ADR has these sections: Status, Context, Decision, Consequences.
 | ADR | Title | Status |
 |-----|-------|--------|
 | [0001](0001-coding-standards.md) | Coding standards and C++23 | Accepted |
+| [0002](0002-linting.md) | Linting the coding standards | Accepted |
