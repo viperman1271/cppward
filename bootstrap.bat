@@ -4,16 +4,26 @@ SETLOCAL
 REM Use VCPKG_ROOT when it points at an existing vcpkg checkout. Otherwise fall back to a
 REM local clone in vcpkg\ at the repository root, cloning and bootstrapping it on first use.
 SET "LOCAL_VCPKG=%~dp0vcpkg"
+SET "VCPKG_URL=https://github.com/microsoft/vcpkg.git"
 
-IF NOT "%VCPKG_ROOT%" == "" IF EXIST "%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake" GOTO :vcpkg_ready
-
-IF NOT "%VCPKG_ROOT%" == "" (
-    ECHO WARNING: VCPKG_ROOT is set to "%VCPKG_ROOT%" but no vcpkg checkout was found there.
+IF "%VCPKG_ROOT%" == "" (
+    ECHO VCPKG_ROOT is not set.
+    GOTO :use_local
 )
-ECHO Using the local vcpkg in "%LOCAL_VCPKG%".
+IF NOT EXIST "%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake" (
+    ECHO WARNING: VCPKG_ROOT is set to "%VCPKG_ROOT%" but no vcpkg checkout was found there.
+    GOTO :use_local
+)
+ECHO Using vcpkg from VCPKG_ROOT: "%VCPKG_ROOT%"
+GOTO :vcpkg_ready
 
-IF EXIST "%LOCAL_VCPKG%\.git" GOTO :local_cloned
-git clone https://github.com/microsoft/vcpkg.git "%LOCAL_VCPKG%"
+:use_local
+IF EXIST "%LOCAL_VCPKG%\.git" (
+    ECHO Using the local vcpkg clone in "%LOCAL_VCPKG%"
+    GOTO :local_cloned
+)
+ECHO Cloning vcpkg from %VCPKG_URL% into "%LOCAL_VCPKG%"
+git clone %VCPKG_URL% "%LOCAL_VCPKG%"
 IF ERRORLEVEL 1 GOTO :error
 
 :local_cloned

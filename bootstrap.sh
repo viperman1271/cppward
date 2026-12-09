@@ -11,15 +11,22 @@ fail()
 
 # Use VCPKG_ROOT when it points at an existing vcpkg checkout. Otherwise fall back to a
 # local clone in vcpkg/ at the repository root, cloning and bootstrapping it on first use.
-if [ -z "$VCPKG_ROOT" ] || [ ! -f "$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" ]; then
+if [ -n "$VCPKG_ROOT" ] && [ -f "$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" ]; then
+    echo "Using vcpkg from VCPKG_ROOT: \"$VCPKG_ROOT\""
+else
     LOCAL_VCPKG="$SCRIPT_DIR/vcpkg"
+    VCPKG_URL="https://github.com/microsoft/vcpkg.git"
     if [ -n "$VCPKG_ROOT" ]; then
         echo "WARNING: VCPKG_ROOT is set to \"$VCPKG_ROOT\" but no vcpkg checkout was found there."
+    else
+        echo "VCPKG_ROOT is not set."
     fi
-    echo "Using the local vcpkg in \"$LOCAL_VCPKG\"."
 
-    if [ ! -d "$LOCAL_VCPKG/.git" ]; then
-        git clone https://github.com/microsoft/vcpkg.git "$LOCAL_VCPKG" || fail
+    if [ -d "$LOCAL_VCPKG/.git" ]; then
+        echo "Using the local vcpkg clone in \"$LOCAL_VCPKG\""
+    else
+        echo "Cloning vcpkg from $VCPKG_URL into \"$LOCAL_VCPKG\""
+        git clone "$VCPKG_URL" "$LOCAL_VCPKG" || fail
     fi
     if [ ! -x "$LOCAL_VCPKG/vcpkg" ]; then
         "$LOCAL_VCPKG/bootstrap-vcpkg.sh" -disableMetrics || fail
