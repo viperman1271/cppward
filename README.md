@@ -1,5 +1,7 @@
 # cppward
 
+[![CI](https://github.com/viperman1271/cppward/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/viperman1271/cppward/actions/workflows/ci.yml)
+
 cppward is a set of custom clang-tidy checks that catch C++ safety bugs.
 
 Status: project scaffold only. The `cppward` executable is a placeholder that returns 0; the
