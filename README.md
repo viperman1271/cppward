@@ -7,6 +7,7 @@ clang-tidy (LLVM) integration and the first checks are not built yet.
 
 ## Requirements
 
+- [Git LFS](https://git-lfs.com/) (`git lfs install` once per machine); binary files are stored in LFS
 - CMake 3.20 or later
 - A C++23 compiler (Visual Studio 2022 17.x on Windows, GCC or Clang on Linux)
 - [vcpkg](https://github.com/microsoft/vcpkg), with the `VCPKG_ROOT` environment variable set to
