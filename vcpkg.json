@@ -9,8 +9,7 @@
             "name": "llvm",
             "features": [
                 "clang-tools-extra"
-            ],
-            "platform": "windows & x64"
+            ]
         }
     ]
 }
