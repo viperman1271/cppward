@@ -10,13 +10,14 @@ clang-tidy (LLVM) integration and the first checks are not built yet.
 - [Git LFS](https://git-lfs.com/) (`git lfs install` once per machine); binary files are stored in LFS
 - CMake 3.20 or later
 - A C++23 compiler (Visual Studio 2022 17.x on Windows, GCC or Clang on Linux)
-- [vcpkg](https://github.com/microsoft/vcpkg), with the `VCPKG_ROOT` environment variable set to
-  its checkout
+- [vcpkg](https://github.com/microsoft/vcpkg). If the `VCPKG_ROOT` environment variable
+  points at a vcpkg checkout, that checkout is used. Otherwise the bootstrap scripts clone vcpkg into
+  `vcpkg/` at the repository root (ignored by git), bootstrap it once, and reuse it on later runs.
 
 ## Build
 
 ```bash
-./bootstrap.sh          # Linux (bootstrap.bat on Windows); requires VCPKG_ROOT
+./bootstrap.sh          # Linux (bootstrap.bat on Windows)
 cmake --build build
 ```
 
