@@ -425,6 +425,27 @@ Use `if`/`else`, a `switch` or a small helper function instead.
 - Keep the repository's existing line endings (see `.gitattributes`); do not convert whole files,
   because the diff then shows every line as changed.
 
+### 4.8 Copyright header (Must)
+
+Every C++ source and header file written for this project (`.cpp`, `.hpp`) starts with this
+header, before `#pragma once`, includes or any other line, followed by one blank line:
+
+```cpp
+// Copyright (c) 2026 Michael Filion
+// This code is licensed under the MIT License (MIT).
+// SPDX-License-Identifier: MIT
+
+#pragma once
+```
+
+- The year is the year the file was created. It is never updated afterwards, including when the
+  file is edited, renamed or moved.
+- The holder and licence match `LICENSE` in the repository root. Do not change them per file.
+- Generated code (`.hxx` / `.cxx`) carries the header only if its generator writes it; it is
+  never added by hand (section 4.7).
+- Third-party code copied into the repository keeps its original notice and is not given this
+  header.
+
 ---
 
 ## 5. Headers and includes
@@ -701,6 +722,7 @@ Before opening a pull request:
 - [ ] `switch` cases on separate lines; no nested `?:`.
 - [ ] Prefix `++`/`--` only, never postfix.
 - [ ] Braces on their own lines, always present on control flow.
+- [ ] Every new C++ file starts with the copyright header (section 4.8), with the year it was created.
 - [ ] New headers are `.hpp` with `#pragma once`; includes in the six groups.
 - [ ] Fallible functions return `std::expected` (or `std::optional`) that callers check.
 - [ ] No undefined behaviour; inputs validated.

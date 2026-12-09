@@ -22,7 +22,15 @@ automatically.
    | `hotfix/<topic>` | Urgent fixes to a released version |
    | `docs/<topic>` | Documentation only |
 
-2. Make the change, following [docs/CodingStandards.md](docs/CodingStandards.md).
+2. Make the change, following [docs/CodingStandards.md](docs/CodingStandards.md). Every new
+   `.cpp` and `.hpp` file starts with the copyright header from section 4.8, using the year the
+   file is created:
+
+   ```cpp
+   // Copyright (c) 2026 Michael Filion
+   // This code is licensed under the MIT License (MIT).
+   // SPDX-License-Identifier: MIT
+   ```
 3. Build it (`bootstrap.bat` or `bootstrap.sh`, then `cmake --build build`) and run the tests
    once there are any.
 4. Review everything yourself before you ask anyone else to: read the whole diff, including
