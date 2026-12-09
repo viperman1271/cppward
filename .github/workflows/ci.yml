@@ -71,7 +71,7 @@ jobs:
         if: runner.os == 'Linux'
         uses: ./.github/actions/setup-vcpkg
         with:
-          cache-token: ${{ secrets.VCPKG_CACHE_TOKEN }}
+          cache-token: ${{ secrets.VCPKG_CACHE_APIKEY }}
 
       - name: Configure
         if: runner.os == 'Linux'
@@ -121,7 +121,7 @@ jobs:
       - name: Set up vcpkg
         uses: ./.github/actions/setup-vcpkg
         with:
-          cache-token: ${{ secrets.VCPKG_CACHE_TOKEN }}
+          cache-token: ${{ secrets.VCPKG_CACHE_APIKEY }}
 
       # Default generator on each platform: Visual Studio on Windows, Unix Makefiles on Linux.
       - name: Configure

@@ -38,7 +38,7 @@ branch protection requires, so the matrix can change without changing repository
 vcpkg is pinned with a `builtin-baseline` in `vcpkg.json`; CI checks vcpkg out at that commit.
 Binaries are cached with vcpkg's `http` provider at
 `https://vcpkg.mikefilion.com/{triplet}/{name}/{version}/{sha}`. Every build reads from and
-writes to it, authenticated with an `Authorization: Bearer` header from the `VCPKG_CACHE_TOKEN`
+writes to it, authenticated with an `Authorization: Bearer` header from the `VCPKG_CACHE_APIKEY`
 secret; builds without the secret, such as pull requests from forks, only read.
 
 A new push to a pull request cancels its previous run; runs on `master` and on tags always finish.
