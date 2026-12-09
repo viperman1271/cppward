@@ -1,0 +1,6 @@
+{
+    "name": "cppward",
+    "version": "0.1.0",
+    "description": "Custom clang-tidy checks that catch C++ safety bugs",
+    "dependencies": []
+}
