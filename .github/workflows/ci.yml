@@ -1,0 +1,244 @@
+# Lint, build and publish cppward. See docs/adr/0003-continuous-integration.md.
+#
+#   lint     coding standards (cmake/lint.cmake) on Linux and Windows
+#   build    Release builds: Windows MSVC, Linux GCC, Linux Clang; runs only if lint passes
+#   CI       one result for branch protection to require
+#   deploy   master pushes update the 'latest' prerelease; X.Y.Z tags create a draft Release
+#
+# Tests are not run yet because there are none; add a ctest job between build and CI when
+# the first test lands.
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - "*.*.*"
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+# A new push to a pull request cancels its previous run. Runs on master and on tags each get a
+# group of their own so they always finish and no rolling release update is skipped.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-24.04
+          - name: Windows
+            os: windows-2025
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Check that the tag matches the project version
+        if: github.ref_type == 'tag' && runner.os == 'Linux'
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cmakeVersion="$(sed -nE 's/^project\(cppward VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt | tr -d '\r')"
+          vcpkgVersion="$(jq -r '.version' vcpkg.json)"
+          echo "tag: $TAG, CMakeLists.txt: $cmakeVersion, vcpkg.json: $vcpkgVersion"
+          if [ "$TAG" != "$cmakeVersion" ] || [ "$TAG" != "$vcpkgVersion" ]; then
+              echo "::error::Tag $TAG does not match the version in CMakeLists.txt ($cmakeVersion) and vcpkg.json ($vcpkgVersion)."
+              exit 1
+          fi
+
+      - name: Install LLVM
+        uses: ./.github/actions/install-llvm
+
+      # On Linux, configure with Clang so clang-tidy gets a compilation database
+      # (build/compile_commands.json). The Visual Studio generator on Windows writes none, so
+      # lint.cmake falls back to the flags from CMakeLists.txt there (docs/adr/0002-linting.md).
+      - name: Set up vcpkg
+        if: runner.os == 'Linux'
+        uses: ./.github/actions/setup-vcpkg
+        with:
+          cache-token: ${{ secrets.VCPKG_CACHE_TOKEN }}
+
+      - name: Configure
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: >
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_CXX_COMPILER=clang++-20
+          "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+
+      - name: Lint
+        run: cmake -P cmake/lint.cmake
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: lint
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows MSVC
+            os: windows-2025
+            cxx: ""
+            asset: cppward-windows-x64.zip
+          - name: Linux GCC
+            os: ubuntu-24.04
+            cxx: g++-14
+            asset: ""
+          - name: Linux Clang
+            os: ubuntu-24.04
+            cxx: clang++-20
+            asset: cppward-linux-x64.tar.gz
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install GCC 14
+        if: matrix.cxx == 'g++-14'
+        run: sudo apt-get install -y g++-14
+
+      - name: Install LLVM
+        if: matrix.cxx == 'clang++-20'
+        uses: ./.github/actions/install-llvm
+
+      - name: Set up vcpkg
+        uses: ./.github/actions/setup-vcpkg
+        with:
+          cache-token: ${{ secrets.VCPKG_CACHE_TOKEN }}
+
+      # Default generator on each platform: Visual Studio on Windows, Unix Makefiles on Linux.
+      - name: Configure
+        shell: pwsh
+        env:
+          CXX_COMPILER: ${{ matrix.cxx }}
+        run: |
+          $arguments = @(
+              "-S", ".", "-B", "build",
+              "-DCMAKE_BUILD_TYPE=Release",
+              "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+          )
+          if ($env:CXX_COMPILER) { $arguments += "-DCMAKE_CXX_COMPILER=$env:CXX_COMPILER" }
+          cmake @arguments
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # --config is needed for the multi-config Visual Studio generator.
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      # Packaged here, not in the deploy job, because artifact uploads drop the executable bit.
+      - name: Package (Windows)
+        if: matrix.asset != '' && runner.os == 'Windows'
+        shell: pwsh
+        env:
+          ASSET: ${{ matrix.asset }}
+        run: |
+          $staging = Join-Path $env:RUNNER_TEMP "package"
+          New-Item -ItemType Directory -Force -Path $staging | Out-Null
+          Copy-Item bin/Release/cppward.exe, LICENSE, README.md -Destination $staging
+          Compress-Archive -Path (Join-Path $staging "*") -DestinationPath (Join-Path $env:RUNNER_TEMP $env:ASSET)
+
+      - name: Package (Linux)
+        if: matrix.asset != '' && runner.os == 'Linux'
+        shell: bash
+        env:
+          ASSET: ${{ matrix.asset }}
+        run: |
+          set -euo pipefail
+          staging="$RUNNER_TEMP/package"
+          mkdir -p "$staging"
+          cp bin/cppward LICENSE README.md "$staging/"
+          tar -czf "$RUNNER_TEMP/$ASSET" -C "$staging" .
+
+      - name: Upload release asset
+        if: matrix.asset != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.asset }}
+          path: ${{ runner.temp }}/${{ matrix.asset }}
+          if-no-files-found: error
+          retention-days: 7
+
+  # The single check to mark as required in master's branch protection.
+  ci:
+    name: CI
+    if: always()
+    needs: [lint, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check lint and build results
+        env:
+          LINT_RESULT: ${{ needs.lint.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          echo "lint: $LINT_RESULT, build: $BUILD_RESULT"
+          test "$LINT_RESULT" = success
+          test "$BUILD_RESULT" = success
+
+  deploy:
+    name: Deploy
+    needs: ci
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref_type == 'tag')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      # The 'latest' tag is moved to this commit and its prerelease assets replaced. A run whose
+      # commit is no longer the tip of master skips this, so an older run cannot overwrite a
+      # newer one.
+      - name: Update the rolling 'latest' prerelease
+        if: github.ref == 'refs/heads/master'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tip="$(git ls-remote origin refs/heads/master | cut -f1)"
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+              echo "master moved on to $tip; not publishing $GITHUB_SHA."
+              exit 0
+          fi
+
+          git push --force origin "$GITHUB_SHA:refs/tags/latest"
+
+          notes="Rolling build of master at $GITHUB_SHA. Replaced on every push to master."
+          if gh release view latest > /dev/null 2>&1; then
+              gh release edit latest --prerelease --title "Latest master build" --notes "$notes"
+              gh release upload latest dist/* --clobber
+          else
+              gh release create latest dist/* --prerelease --verify-tag --title "Latest master build" --notes "$notes"
+          fi
+
+      - name: Create a draft release for the tag
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" dist/* --draft --verify-tag --generate-notes --title "$TAG"

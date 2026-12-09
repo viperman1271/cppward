@@ -1,0 +1,57 @@
+# 0003. Continuous integration
+
+## Status
+
+Accepted, 2026-12-09.
+
+## Context
+
+The lint from [ADR 0002](0002-linting.md) and the build run only when a contributor remembers to
+run them, and nothing stops a pull request that breaks either from being merged. There is also
+no place to download a build of cppward. vcpkg was not pinned: `vcpkg.json` had no baseline and
+every machine used whatever vcpkg commit it had cloned.
+
+## Decision
+
+One GitHub Actions workflow, `.github/workflows/ci.yml`, runs on pushes to `master`, pull requests
+to `master`, tags named `X.Y.Z` and manual runs. Its stages run in order, each only if the one
+before passed:
+
+1. **Lint**: `cmake -P cmake/lint.cmake` on `ubuntu-24.04` and `windows-2025`, with LLVM pinned
+   to 20 (apt.llvm.org on Linux, Chocolatey `llvm` 20.1.8 on Windows). Linux configures with
+   Clang first so clang-tidy has a compilation database; Windows uses the fallback flags.
+2. **Build**: Release with the default generator of each platform: Windows MSVC, Linux GCC 14
+   and Linux Clang 20.
+3. **Test**: not run yet, as there are no tests. A ctest job is added with the first test.
+4. **Deploy**, on pushes only:
+   - `master`: the `latest` tag is moved to the commit and the `latest` prerelease's assets are
+     replaced, unless `master` has already moved on.
+   - `X.Y.Z` tags: the tag must match the version in `CMakeLists.txt` and `vcpkg.json`, checked
+     during lint. A draft Release with generated notes is created; a human publishes it.
+
+   Assets are the Windows MSVC build (`cppward-windows-x64.zip`) and the Linux Clang build
+   (`cppward-linux-x64.tar.gz`), each with `LICENSE` and `README.md`.
+
+A final `CI` job passes only when lint and build passed. It is the one check that `master`'s
+branch protection requires, so the matrix can change without changing repository settings.
+
+vcpkg is pinned with a `builtin-baseline` in `vcpkg.json`; CI checks vcpkg out at that commit.
+Binaries are cached with vcpkg's `http` provider at
+`https://vcpkg.mikefilion.com/{triplet}/{name}/{version}/{sha}`. Every build reads from and
+writes to it, authenticated with an `Authorization: Bearer` header from the `VCPKG_CACHE_TOKEN`
+secret; builds without the secret, such as pull requests from forks, only read.
+
+A new push to a pull request cancels its previous run; runs on `master` and on tags always finish.
+
+## Consequences
+
+- Resolves the last consequence of ADR 0002: the lint now runs on every pull request.
+- Merging is blocked only once a human marks `CI` as a required status check in the repository
+  settings.
+- Moving the baseline means editing `vcpkg.json`; a local vcpkg clone older than the baseline
+  must be updated with `git pull` before configuring.
+- Pull requests from the same repository can write to the binary cache, so whoever can push a
+  branch can put binaries in it. How vcpkg behaves while the cache server is unreachable has not
+  been tested yet.
+- The `latest` tag is rewritten on every push to `master`; it must not be used as a version.
+- The Windows lint has no compilation database, so clang-tidy there sees no vcpkg include paths.
