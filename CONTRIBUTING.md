@@ -23,11 +23,12 @@ automatically.
    | `docs/<topic>` | Documentation only |
 
 2. Make the change, following [docs/CodingStandards.md](docs/CodingStandards.md). Every new
-   `.cpp` and `.hpp` file starts with the copyright header from section 4.8, using the year the
-   file is created:
+   `.cpp` and `.hpp` file starts with the copyright header from section 4.8. Replace `${YEAR}`
+   with the year you create the file and `${AUTHOR}` with your full name; you keep the copyright
+   on files you create and license them under MIT. Do not change the header of an existing file.
 
    ```cpp
-   // Copyright (c) 2026 Michael Filion
+   // Copyright (c) ${YEAR} ${AUTHOR}
    // This code is licensed under the MIT License (MIT).
    // SPDX-License-Identifier: MIT
    ```

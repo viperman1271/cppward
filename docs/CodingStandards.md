@@ -431,16 +431,21 @@ Every C++ source and header file written for this project (`.cpp`, `.hpp`) start
 header, before `#pragma once`, includes or any other line, followed by one blank line:
 
 ```cpp
-// Copyright (c) 2026 Michael Filion
+// Copyright (c) ${YEAR} ${AUTHOR}
 // This code is licensed under the MIT License (MIT).
 // SPDX-License-Identifier: MIT
 
 #pragma once
 ```
 
-- The year is the year the file was created. It is never updated afterwards, including when the
-  file is edited, renamed or moved.
-- The holder and licence match `LICENSE` in the repository root. Do not change them per file.
+- `${YEAR}` is the year the file was created. It is never updated afterwards, including when
+  the file is edited, renamed or moved.
+- `${AUTHOR}` is the full name of the person who created the file; that person holds its
+  copyright. It is a human, never a tool or an AI agent: a file an agent writes at someone's
+  request carries the name of the person who asked for it.
+- The header is written once, when the file is created. Later contributors do not add or change
+  names in it.
+- The licence lines are always MIT, matching `LICENSE` in the repository root.
 - Generated code (`.hxx` / `.cxx`) carries the header only if its generator writes it; it is
   never added by hand (section 4.7).
 - Third-party code copied into the repository keeps its original notice and is not given this
@@ -722,7 +727,7 @@ Before opening a pull request:
 - [ ] `switch` cases on separate lines; no nested `?:`.
 - [ ] Prefix `++`/`--` only, never postfix.
 - [ ] Braces on their own lines, always present on control flow.
-- [ ] Every new C++ file starts with the copyright header (section 4.8), with the year it was created.
+- [ ] Every new C++ file starts with the copyright header (section 4.8), with the year it was created and its author's name.
 - [ ] New headers are `.hpp` with `#pragma once`; includes in the six groups.
 - [ ] Fallible functions return `std::expected` (or `std::optional`) that callers check.
 - [ ] No undefined behaviour; inputs validated.

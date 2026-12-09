@@ -17,9 +17,9 @@ cppward is a set of custom clang-tidy checks that catch C++ safety bugs. It is c
 
 ## Coding standards
 - Follow docs/CodingStandards.md for all C++ (lowercase .hpp/.cpp file names, PascalCase types, methods, namespaces and struct fields, m_PascalCase members, camelCase locals, UPPER_SNAKE_CASE constants, explicit types over auto, const pointers, C++ casts only, enum class, no using namespace for external namespaces, one of virtual/override/final, one member-init place per class, [[nodiscard]] on checked results, Allman braces, 4 spaces, unindented namespace contents).
-- Every new .cpp/.hpp file starts with the copyright header below, then one blank line (section 4.8 of docs/CodingStandards.md). The year is the year the file is created and is never updated. Never add it to generated or third-party code.
+- Every new .cpp/.hpp file starts with the copyright header below, then one blank line (section 4.8 of docs/CodingStandards.md). `${YEAR}` is the current year when the file is created and is never updated. `${AUTHOR}` is the full name of the user who asked for the file (take it from `git config user.name`), never Claude or another AI. Do not change the header of an existing file. Never add it to generated or third-party code.
   ```cpp
-  // Copyright (c) 2026 Michael Filion
+  // Copyright (c) ${YEAR} ${AUTHOR}
   // This code is licensed under the MIT License (MIT).
   // SPDX-License-Identifier: MIT
   ```
