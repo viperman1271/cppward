@@ -27,3 +27,19 @@ if(MSVC)
 else()
     target_compile_options(cppward PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+# Coding standard checks (docs/adr/0002-linting.md): cmake --build build --target lint
+add_custom_target(lint
+    COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/lint.cmake
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    USES_TERMINAL
+    VERBATIM
+)
+
+# Reformats every C++ file with clang-format: cmake --build build --target format
+add_custom_target(format
+    COMMAND ${CMAKE_COMMAND} -DFIX=ON -DSTEPS=format -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/lint.cmake
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    USES_TERMINAL
+    VERBATIM
+)

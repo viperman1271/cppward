@@ -731,6 +731,7 @@ Before opening a pull request:
 - [ ] New headers are `.hpp` with `#pragma once`; includes in the six groups.
 - [ ] Fallible functions return `std::expected` (or `std::optional`) that callers check.
 - [ ] No undefined behaviour; inputs validated.
+- [ ] `cmake -P cmake/lint.cmake` passes.
 - [ ] Tests added or updated and passing.
 - [ ] Work is on a branch, not `master`, and goes through a reviewed pull request that a human squashes and merges (see CONTRIBUTING.md).
 
@@ -743,4 +744,5 @@ Before opening a pull request:
 - **Targets**: `cppward` (placeholder executable).
 - **Compilers**: MSVC (Visual Studio 2022) on Windows; GCC or Clang on Linux. A C++23 feature is used only when all of them support it.
 - **clang and LLVM APIs**: code that overrides or implements a clang or LLVM interface keeps the names that interface requires (for example `registerMatchers` and `check` on a `clang::tidy::ClangTidyCheck`). Everything else, including the private helpers of such a class, follows this document.
+- **Linting**: `cmake -P cmake/lint.cmake` checks most of this document with clang-format, clang-tidy and text checks; [ADR 0002](adr/0002-linting.md) lists what it covers and what is left to review.
 - **Dependencies**: none yet. New dependencies are added to `vcpkg.json` and recorded in an ADR.
