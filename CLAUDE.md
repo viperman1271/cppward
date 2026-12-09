@@ -13,7 +13,6 @@ cppward is a set of custom clang-tidy checks that catch C++ safety bugs. It is c
 ## Hard rules
 - A human is in control of everything. No automated submissions: commit, push or open a pull request only when the user explicitly asks for that action in the current conversation. Never merge, never enable auto-merge.
 - Never commit, push or merge to `master` or `main`. Create a branch from `master` first; changes land through a reviewed pull request that a human squashes and merges.
-- No `Co-Authored-By` or other AI attribution lines in commit messages or pull requests.
 - C++23. Code that overrides clang or LLVM APIs keeps the names those APIs require (see section 13 of docs/CodingStandards.md).
 
 ## Coding standards

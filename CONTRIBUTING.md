@@ -8,8 +8,7 @@ automatically.
 - AI agents and other automation may edit files in a working copy. They commit, push or open a
   pull request only when a human explicitly asks for that specific action, each time.
 - Automation never merges a pull request, never enables auto-merge and never pushes to `master`.
-- Commits carry no AI co-author or attribution trailers. The human who asks for a commit is its
-  author and is responsible for it.
+- The human who asks for a commit is its author and is responsible for it.
 - No bots that open, approve or merge pull requests on their own.
 
 ## Workflow
