@@ -25,10 +25,10 @@ constexpr std::string_view Endl{ "\r\n" };
 constexpr std::string_view Endl{ "\n" };
 #endif
 
-class DoubleUnderscoreVariableCheck : public clang::tidy::ClangTidyCheck
+class DoubleUnderscoreIdentifierCheck : public clang::tidy::ClangTidyCheck
 {
 public:
-    DoubleUnderscoreVariableCheck(llvm::StringRef Name, clang::tidy::ClangTidyContext* Ctx)
+    DoubleUnderscoreIdentifierCheck(llvm::StringRef Name, clang::tidy::ClangTidyContext* Ctx)
         : ClangTidyCheck(Name, Ctx)
     {
     }
@@ -76,6 +76,12 @@ public:
                 clang::ast_matchers::isExpansionInMainFile())                                                  // skip headers (incl. the STL)
                 .bind("field"),                                                                                // name the matched FieldDecl "field" for getNodeAs<clang::FieldDecl>("field") in check()
             this);                                                                                             // this check receives the matches in check()
+
+        Finder->addMatcher(
+            clang::ast_matchers::classTemplateDecl(
+                )
+                .bind("classTemplate"),
+            this);
 
         /*
         Finder->addMatcher(                                                                                 // register one matcher on the finder
@@ -131,6 +137,19 @@ public:
                     << varName;
             }
         }
+        else if (const clang::ClassTemplateDecl* classTemplate = Result.Nodes.getNodeAs<clang::ClassTemplateDecl>("classTemplate"))
+        {
+            for (const clang::NamedDecl* const templateParameter : *classTemplate->getTemplateParameters())
+            {
+                llvm::StringRef templateParamName = templateParameter->getName();
+
+                if (templateParamName.contains("__"))
+                {
+                    diag(templateParameter->getLocation(), "'%0' is reserved: identifiers containing '__' are reserved in every scope")
+                        << templateParamName;
+                }
+            }
+        }
     }
 };
 
@@ -161,8 +180,17 @@ public:
 
         if (varName.substr(0, 1) == "_" && varName.substr(0, 2) != "__")
         {
-            diag(var->getLocation(), "'%0' is reserved: identifiers beginning with '_' are reserved in the global namespace")
-                << varName;
+            if (varName.size() >= 2 && std::isupper(varName[1]))
+            {
+                //TODO: Move this to a new check. This will simplify the checks
+                diag(var->getLocation(), "'%0' is reserved: identifiers beginning with '_' followed by an uppercase letter are reserved in every scope; consider '%1'")
+                    << varName << varName.substr(varName.find_first_not_of('_'));
+            }
+            else
+            {
+                diag(var->getLocation(), "'%0' is reserved: identifiers beginning with '_' are reserved in the global namespace")
+                    << varName;
+            }
         }
     }
 };
@@ -173,7 +201,7 @@ public:
     void addCheckFactories(clang::tidy::ClangTidyCheckFactories& F) override
     {
         F.registerCheck<GlobalVariableCheck>("cppward-pedantic-global-naming");
-        F.registerCheck<DoubleUnderscoreVariableCheck>("cppward-pedantic-variable-naming");
+        F.registerCheck<DoubleUnderscoreIdentifierCheck>("cppward-pedantic-variable-naming");
     }
 };
 
