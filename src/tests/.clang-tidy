@@ -1,0 +1,5 @@
+# clang-tidy configuration for cppward tests.
+---
+
+Checks: '-*,cppward-*'
+WarningsAsErrors: ''

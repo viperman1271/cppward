@@ -12,6 +12,26 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin)
 
+# LLVM and Clang (with clang-tidy) come from the vcpkg llvm port; ClangConfig finds LLVM itself
+# On Windows LLVM links the DIA SDK, which LLVMConfig only finds from a developer prompt (VSINSTALLDIR),
+# so point it at the Visual Studio installation the compiler comes from
+if(MSVC AND NOT DEFINED MSVC_DIA_SDK_DIR AND NOT DEFINED ENV{VSINSTALLDIR})
+    if(CMAKE_GENERATOR_INSTANCE)
+        set(CPPWARD_VS_DIR "${CMAKE_GENERATOR_INSTANCE}")
+    else()
+        string(FIND "${CMAKE_CXX_COMPILER}" "/VC/Tools/" CPPWARD_VC_INDEX)
+        if(CPPWARD_VC_INDEX GREATER -1)
+            string(SUBSTRING "${CMAKE_CXX_COMPILER}" 0 ${CPPWARD_VC_INDEX} CPPWARD_VS_DIR)
+        endif()
+    endif()
+    if(CPPWARD_VS_DIR)
+        set(MSVC_DIA_SDK_DIR "${CPPWARD_VS_DIR}/DIA SDK" CACHE PATH "Path to the DIA SDK")
+    endif()
+endif()
+find_package(LLVM CONFIG REQUIRED)
+find_package(Clang CONFIG REQUIRED)
+message(STATUS "Found LLVM ${LLVM_PACKAGE_VERSION} in ${LLVM_DIR}")
+
 source_group("" FILES
     src/cppward/main.cpp
     vcpkg.json
@@ -22,12 +42,21 @@ add_executable(cppward
     vcpkg.json
 )
 
+target_include_directories(cppward SYSTEM PRIVATE ${LLVM_INCLUDE_DIRS} ${CLANG_INCLUDE_DIRS})
+separate_arguments(CPPWARD_LLVM_DEFINITIONS NATIVE_COMMAND "${LLVM_DEFINITIONS}")
+target_compile_definitions(cppward PRIVATE ${CPPWARD_LLVM_DEFINITIONS})
+target_link_libraries(cppward PRIVATE clangTidy clangTidyMain)
+
 if(MSVC)
     target_compile_options(cppward PRIVATE /W4 /permissive- /utf-8)
 else()
     target_compile_options(cppward PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+# Checks derive from LLVM classes, so they must match how LLVM was built
+if(NOT LLVM_ENABLE_RTTI)
+    target_compile_options(cppward PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/GR-,-fno-rtti>)
+endif()
 # Coding standard checks (docs/adr/0002-linting.md): cmake --build build --target lint
 add_custom_target(lint
     COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/lint.cmake
