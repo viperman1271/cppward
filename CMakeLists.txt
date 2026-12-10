@@ -80,6 +80,33 @@ add_custom_target(lint
     VERBATIM
 )
 
+# Functional tests: run cppward on the inputs in src/tests and check its JSON report
+include(CTest)
+if(BUILD_TESTING)
+    find_package(Catch2 3 CONFIG REQUIRED)
+    include(Catch)
+
+    add_executable(cppward_tests
+        src/tests/test_pedantic.cpp
+    )
+
+    target_compile_definitions(cppward_tests PRIVATE
+        CPPWARD_EXECUTABLE="$<TARGET_FILE:cppward>"
+        CPPWARD_TEST_INPUTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/src/tests"
+        CPPWARD_TEST_OUTPUT_DIR="${CMAKE_CURRENT_BINARY_DIR}/test-output"
+    )
+    target_link_libraries(cppward_tests PRIVATE Catch2::Catch2WithMain nlohmann_json::nlohmann_json)
+    add_dependencies(cppward_tests cppward)
+
+    if(MSVC)
+        target_compile_options(cppward_tests PRIVATE /W4 /permissive- /utf-8)
+    else()
+        target_compile_options(cppward_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    catch_discover_tests(cppward_tests)
+endif()
+
 # Reformats every C++ file with clang-format: cmake --build build --target format
 add_custom_target(format
     COMMAND ${CMAKE_COMMAND} -DFIX=ON -DSTEPS=format -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/lint.cmake

@@ -31,7 +31,7 @@ constexpr std::string_view Endl{ "\r\n" };
 constexpr std::string_view Endl{ "\n" };
 #endif
 
-class DoubleUnderscoreIdentifierCheck : public clang::tidy::ClangTidyCheck
+class DoubleUnderscoreIdentifierCheck final : public clang::tidy::ClangTidyCheck
 {
 public:
     DoubleUnderscoreIdentifierCheck(llvm::StringRef Name, clang::tidy::ClangTidyContext* Ctx, Report& report)
@@ -42,84 +42,64 @@ public:
 
     void registerMatchers(clang::ast_matchers::MatchFinder* Finder) override
     {
-//         Finder->addMatcher(
-//             clang::ast_matchers::varDecl(
-//                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),
-//                 clang::ast_matchers::unless(clang::ast_matchers::isInTemplateInstantiation()),
-//                 clang::ast_matchers::isExpansionInMainFile()) // skip headers (incl. the STL)
-//                 .bind("var"),
-//             this);
+        Finder->addMatcher(                                                                                     // register one matcher on the finder
+            clang::ast_matchers::varDecl(                                                                       // every variable declaration (globals, locals, statics, members, parameters)
+                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated variables (range-for __range/__begin, lambda captures)
+                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip variables that are themselves instantiations (variable template specializations)
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip variables nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()),      // an instantiated function template
+                        clang::ast_matchers::varDecl(clang::ast_matchers::isTemplateInstantiation()))))),       // an instantiated variable template; so each template is reported once, from its definition
+                clang::ast_matchers::isExpansionInMainFile())                                                   // skip headers (incl. the STL)
+                .bind("var"),                                                                                   // name the matched VarDecl "var" for getNodeAs<clang::VarDecl>("var") in check()
+            this);
 
-//         Finder->addMatcher(                                                     // register one matcher on the finder
-//             clang::ast_matchers::declaratorDecl(                                // declarations with a declarator: the base of both VarDecl and FieldDecl
-//                 clang::ast_matchers::anyOf(                                     // either of:
-//                     clang::ast_matchers::varDecl(),                             // a variable (globals, locals, statics, static members, parameters)
-//                     clang::ast_matchers::fieldDecl()),                          // a non-static data member (incl. bit-fields)
-//                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()), // skip compiler-generated ones (range-for __range/__begin, lambda capture fields, anonymous union members)
-//                 clang::ast_matchers::isExpansionInMainFile())                   // skip headers (incl. the STL)
-//                 .bind("var"),                                                   // name the match "var"; fetch it as a DeclaratorDecl in check()
-//             this);                                                              // this check receives the matches in check()
-
-        Finder->addMatcher(                                                                                 // register one matcher on the finder
-            clang::ast_matchers::varDecl(                                                                   // every variable declaration (globals, locals, statics, members, parameters)
-                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                             // skip compiler-generated variables (range-for __range/__begin, lambda captures)
-                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                // skip variables that are themselves instantiations (variable template specializations)
-                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(     // skip variables nested inside any declaration that is...
-                    clang::ast_matchers::anyOf(                                                             // ...any one of:
-                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()), // an instantiated class template
-                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()),  // an instantiated function template
-                        clang::ast_matchers::varDecl(clang::ast_matchers::isTemplateInstantiation()))))),   // an instantiated variable template; so each template is reported once, from its definition
-                clang::ast_matchers::isExpansionInMainFile())                                               // skip headers (incl. the STL)
-                .bind("var"),                                                                               // name the matched VarDecl "var" for getNodeAs<clang::VarDecl>("var") in check()
+        Finder->addMatcher(                                                                                     // register one matcher on the finder
+            clang::ast_matchers::parmVarDecl(                                                                   // every variable declaration (globals, locals, statics, members, parameters)
+                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated variables (range-for __range/__begin, lambda captures)
+                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip variables that are themselves instantiations (variable template specializations)
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip variables nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()),      // an instantiated function template
+                        clang::ast_matchers::varDecl(clang::ast_matchers::isTemplateInstantiation()))))),       // an instantiated variable template; so each template is reported once, from its definition
+                clang::ast_matchers::isExpansionInMainFile())                                                   // skip headers (incl. the STL)
+                .bind("param"),                                                                                 // name the matched VarDecl "var" for getNodeAs<clang::VarDecl>("var") in check()
             this); 
 
-        Finder->addMatcher(                                                                                    // register one matcher on the finder
-            clang::ast_matchers::fieldDecl(                                                                    // every non-static data member (incl. bit-fields)
-                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                // skip compiler-generated fields (lambda capture fields, anonymous struct/union members)
-                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(        // skip fields nested inside any declaration that is...
-                    clang::ast_matchers::anyOf(                                                                // ...any one of:
-                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),    // an instantiated class template
-                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))), // an instantiated function template (local classes); so each template is reported once, from its definition
-                clang::ast_matchers::isExpansionInMainFile())                                                  // skip headers (incl. the STL)
-                .bind("field"),                                                                                // name the matched FieldDecl "field" for getNodeAs<clang::FieldDecl>("field") in check()
-            this);                                                                                             // this check receives the matches in check()
+        Finder->addMatcher(                                                                                     // register one matcher on the finder
+            clang::ast_matchers::fieldDecl(                                                                     // every non-static data member (incl. bit-fields)
+                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated fields (lambda capture fields, anonymous struct/union members)
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
+                clang::ast_matchers::isExpansionInMainFile())                                                   // skip headers (incl. the STL)
+                .bind("field"),                                                                                 // name the matched FieldDecl "field" for getNodeAs<clang::FieldDecl>("field") in check()
+            this);                                                                                              // this check receives the matches in check()
 
         Finder->addMatcher(
             clang::ast_matchers::classTemplateDecl(
-                )
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
+                clang::ast_matchers::isExpansionInMainFile())                                                   // skip headers (incl. the STL)
                 .bind("classTemplate"),
             this);
 
-        /*
-        Finder->addMatcher(                                                                                 // register one matcher on the finder
-            clang::ast_matchers::declaratorDecl(                                                            // declarations with a declarator: the base of both VarDecl and FieldDecl
-                clang::ast_matchers::anyOf(                                                                 // either of:
-                    clang::ast_matchers::varDecl(),                                                         // a variable (globals, locals, statics, static members, parameters)
-                    clang::ast_matchers::fieldDecl()),                                                      // every variable declaration (globals, locals, statics, members, parameters)
-                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                             // skip compiler-generated variables (range-for __range/__begin, lambda captures)
-                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                // skip variables that are themselves instantiations (variable template specializations)
-                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(     // skip variables nested inside any declaration that is...
-                    clang::ast_matchers::anyOf(                                                             // ...any one of:
-                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()), // an instantiated class template
-                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()),  // an instantiated function template
-                        clang::ast_matchers::varDecl(clang::ast_matchers::isTemplateInstantiation()))))),   // an instantiated variable template; so each template is reported once, from its definition
-                clang::ast_matchers::isExpansionInMainFile())                                               // skip headers (incl. the STL)
-                .bind("var"),                                                                               // name the matched VarDecl "var" for getNodeAs<clang::VarDecl>("var") in check()
-            this);                                                                                          // this check receives the matches in check()
-            */
-
-//         Finder->addMatcher(                                                                                 // register one matcher on the finder
-//             clang::ast_matchers::varDecl(                                                                   // every variable declaration (globals, locals, statics, members, parameters)
-//                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                             // skip compiler-generated variables (range-for __range/__begin, lambda captures)
-//                 clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                // skip variables that are themselves instantiations (variable template specializations)
-//                 clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(     // skip variables nested inside any declaration that is...
-//                     clang::ast_matchers::anyOf(                                                             // ...any one of:
-//                         clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()), // an instantiated class template
-//                         clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()),  // an instantiated function template
-//                         clang::ast_matchers::varDecl(clang::ast_matchers::isTemplateInstantiation()))))),   // an instantiated variable template; so each template is reported once, from its definition
-//                 clang::ast_matchers::isExpansionInMainFile())                                               // skip headers (incl. the STL)
-//                 .bind("var"),                                                                               // name the matched VarDecl "var" for getNodeAs<clang::VarDecl>("var") in check()
-//             this);                                                                                          // this check receives the matches in check()
+        Finder->addMatcher(
+            clang::ast_matchers::cxxRecordDecl(
+                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                // skip compiler-generated (::ClassName)
+                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                   // skip classes that are instantiations
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
+                clang::ast_matchers::isExpansionInMainFile())                                                   // skip headers (incl. the STL)
+                .bind("classDefinition"),
+            this);
     }
 
     void check(const clang::ast_matchers::MatchFinder::MatchResult& Result) override
@@ -131,6 +111,18 @@ public:
             if (varName.contains("__"))
             {
                 diag(var->getLocation(), "'%0' is reserved: identifiers containing '__' are reserved in every scope")
+                    << varName;
+
+                m_Report.IncrementErrors();
+            }
+        }
+        else if (const clang::ParmVarDecl* paramVar = Result.Nodes.getNodeAs<clang::ParmVarDecl>("param"))
+        {
+            const std::string& varName = paramVar->getQualifiedNameAsString();
+
+            if (varName.contains("__"))
+            {
+                diag(paramVar->getLocation(), "'%0' is reserved: identifiers containing '__' are reserved in every scope")
                     << varName;
 
                 m_Report.IncrementErrors();
@@ -163,13 +155,202 @@ public:
                 }
             }
         }
+        else if (const clang::CXXRecordDecl* classDeclaration = Result.Nodes.getNodeAs<clang::CXXRecordDecl>("classDefinition"))
+        {
+            const std::string& className = classDeclaration->getQualifiedNameAsString();
+
+            if (className.contains("__"))
+            {
+                diag(classDeclaration->getLocation(), "'%0' is reserved: identifiers containing '__' are reserved in every scope")
+                    << className;
+
+                m_Report.IncrementErrors();
+            }
+        }
     }
 
 private:
     Report& m_Report;
 };
 
-class GlobalVariableCheck : public clang::tidy::ClangTidyCheck
+class UnderscoreUpperCaseIdentifierCheck final : public clang::tidy::ClangTidyCheck
+{
+public:
+    UnderscoreUpperCaseIdentifierCheck(llvm::StringRef Name, clang::tidy::ClangTidyContext* Ctx, Report& report)
+        : ClangTidyCheck(Name, Ctx)
+        , m_Report(report)
+    {
+    }
+
+    void registerMatchers(clang::ast_matchers::MatchFinder* Finder) override
+    {
+        Finder->addMatcher(                                                                                     // register one matcher on the finder
+            clang::ast_matchers::varDecl(                                                                       // every variable declaration (globals, locals, statics, members, parameters)
+                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated variables (range-for __range/__begin, lambda captures)
+                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip variables that are themselves instantiations (variable template specializations)
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip variables nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()),      // an instantiated function template
+                        clang::ast_matchers::varDecl(clang::ast_matchers::isTemplateInstantiation()))))),       // an instantiated variable template; so each template is reported once, from its definition
+                clang::ast_matchers::isExpansionInMainFile())                                                   // skip headers (incl. the STL)
+                .bind("var"),                                                                                   // name the matched VarDecl "var" for getNodeAs<clang::VarDecl>("var") in check()
+            this);
+
+        Finder->addMatcher(                                                                                     // register one matcher on the finder
+            clang::ast_matchers::parmVarDecl(                                                                   // every variable declaration (globals, locals, statics, members, parameters)
+                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated variables (range-for __range/__begin, lambda captures)
+                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip variables that are themselves instantiations (variable template specializations)
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip variables nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()),      // an instantiated function template
+                        clang::ast_matchers::varDecl(clang::ast_matchers::isTemplateInstantiation()))))),       // an instantiated variable template; so each template is reported once, from its definition
+                clang::ast_matchers::isExpansionInMainFile())                                                   // skip headers (incl. the STL)
+                .bind("param"),                                                                                 // name the matched VarDecl "var" for getNodeAs<clang::VarDecl>("var") in check()
+            this); 
+
+        Finder->addMatcher(                                                                                     // register one matcher on the finder
+            clang::ast_matchers::fieldDecl(                                                                     // every non-static data member (incl. bit-fields)
+                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated fields (lambda capture fields, anonymous struct/union members)
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
+                clang::ast_matchers::isExpansionInMainFile())                                                   // skip headers (incl. the STL)
+                .bind("field"),                                                                                 // name the matched FieldDecl "field" for getNodeAs<clang::FieldDecl>("field") in check()
+            this);                                                                                              // this check receives the matches in check()
+
+        Finder->addMatcher(
+            clang::ast_matchers::classTemplateDecl(
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
+                clang::ast_matchers::isExpansionInMainFile())                                                   // skip headers (incl. the STL)
+                .bind("classTemplate"),
+            this);
+
+        Finder->addMatcher(
+            clang::ast_matchers::functionTemplateDecl(
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
+                clang::ast_matchers::isExpansionInMainFile())                                                   // skip headers (incl. the STL)
+                .bind("functionTemplate"),
+            this);
+
+        Finder->addMatcher(
+            clang::ast_matchers::cxxRecordDecl(
+                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                // skip compiler-generated
+                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                   // skip classes that are instantiations
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
+                clang::ast_matchers::isExpansionInMainFile())                                                   // skip headers (incl. the STL)
+                .bind("classDefinition"),
+            this);
+    }
+
+    void check(const clang::ast_matchers::MatchFinder::MatchResult& Result) override
+    {
+        if(const clang::VarDecl* var = Result.Nodes.getNodeAs<clang::VarDecl>("global"))
+        {
+            const std::string& varName = var->getQualifiedNameAsString();
+
+            if (varName.size() >= 2 && varName[0] == '_' && std::isupper(varName[1]))
+            {
+                diag(var->getLocation(), "'%0' is reserved: identifiers beginning with '_' followed by an uppercase letter are reserved in every scope; consider '%1'")
+                    << varName << varName.substr(varName.find_first_not_of('_'));
+
+                m_Report.IncrementErrors();
+            }
+        }
+        else if (const clang::ParmVarDecl* paramVar = Result.Nodes.getNodeAs<clang::ParmVarDecl>("param"))
+        {
+            const std::string& varName = paramVar->getQualifiedNameAsString();
+
+            if (varName.size() >= 2 && varName[0] == '_' && std::isupper(varName[1]))
+            {
+                diag(paramVar->getLocation(), "'%0' is reserved: identifiers beginning with '_' followed by an uppercase letter are reserved in every scope; consider '%1'")
+                    << varName << varName.substr(varName.find_first_not_of('_'));
+
+                m_Report.IncrementErrors();
+            }
+        }
+        else if (const clang::FieldDecl* field = Result.Nodes.getNodeAs<clang::FieldDecl>("field"))
+        {
+            const std::string& varName = field->getQualifiedNameAsString();
+
+            if (varName.size() >= 2 && varName[0] == '_' && std::isupper(varName[1]))
+            {
+                diag(field->getLocation(), "'%0' is reserved: identifiers beginning with '_' followed by an uppercase letter are reserved in every scope; consider '%1'")
+                    << varName << varName.substr(varName.find_first_not_of('_'));
+
+                m_Report.IncrementErrors();
+            }
+        }
+        else if (const clang::ClassTemplateDecl* classTemplate = Result.Nodes.getNodeAs<clang::ClassTemplateDecl>("classTemplate"))
+        {
+            for (const clang::NamedDecl* const templateParameter : *classTemplate->getTemplateParameters())
+            {
+                llvm::StringRef templateParamName = templateParameter->getName();
+
+                if (templateParamName.size() >= 2 && templateParamName[0] == '_' && std::isupper(templateParamName[1]))
+                {
+                    diag(templateParameter->getLocation(), "'%0' is reserved: identifiers beginning with '_' followed by an uppercase letter are reserved in every scope; consider '%1'")
+                        << templateParamName << templateParamName.substr(templateParamName.find_first_not_of('_'));
+
+                    m_Report.IncrementErrors();
+                }
+            }
+        }
+        else if (const clang::FunctionTemplateDecl* functionTemplate = Result.Nodes.getNodeAs<clang::FunctionTemplateDecl>("functionTemplate"))
+        {
+            for (const clang::NamedDecl* const templateParameter : *functionTemplate->getTemplateParameters())
+            {
+                llvm::StringRef templateParamName = templateParameter->getName();
+
+                if (templateParamName.size() >= 2 && templateParamName[0] == '_' && std::isupper(templateParamName[1]))
+                {
+                    diag(templateParameter->getLocation(), "'%0' is reserved: identifiers beginning with '_' followed by an uppercase letter are reserved in every scope; consider '%1'")
+                        << templateParamName << templateParamName.substr(templateParamName.find_first_not_of('_'));
+
+                    m_Report.IncrementErrors();
+                }
+            }
+        }
+
+        else if (const clang::CXXRecordDecl* classDeclaration = Result.Nodes.getNodeAs<clang::CXXRecordDecl>("classDefinition"))
+        {
+            const std::string& varName = classDeclaration->getQualifiedNameAsString();
+
+            constexpr std::string_view namespacePattern{ "::_" };
+
+            if (varName.size() >= 2 && varName[0] == '_' && std::isupper(varName[1]))
+            {
+                diag(classDeclaration->getLocation(), "'%0' is reserved: identifiers beginning with '_' followed by an uppercase letter are reserved in every scope; consider '%1'")
+                    << varName << varName.substr(varName.find_first_not_of('_'));
+
+                m_Report.IncrementErrors();
+            }
+            else if (varName.contains(namespacePattern) && std::isupper(varName.substr(varName.find(namespacePattern), 4).back()))
+            {
+                diag(classDeclaration->getLocation(), "'%0' is reserved: identifiers beginning with '_' followed by an uppercase letter are reserved in every scope; consider '%1'")
+                    << varName << varName.substr(varName.find_first_not_of('_'));
+
+                m_Report.IncrementErrors();
+            }
+        }
+    }
+
+private:
+    Report& m_Report;
+};
+
+class GlobalVariableCheck final : public clang::tidy::ClangTidyCheck
 {
 public:
     GlobalVariableCheck(llvm::StringRef Name, clang::tidy::ClangTidyContext* Ctx, Report& report)
@@ -186,29 +367,44 @@ public:
                 clang::ast_matchers::isDefinition(), // skip 'extern int x;' declarations
                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),
                 clang::ast_matchers::isExpansionInMainFile()) // skip headers (incl. the STL)
-                .bind("global"),
+                .bind("var"),
+            this);
+
+        Finder->addMatcher(
+            clang::ast_matchers::cxxRecordDecl(
+                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                // skip compiler-generated
+                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                   // skip classes that are instantiations
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
+                clang::ast_matchers::isExpansionInMainFile())                                                   // skip headers (incl. the STL)
+                .bind("classDefinition"),
             this);
     }
 
     void check(const clang::ast_matchers::MatchFinder::MatchResult& Result) override
     {
-        const clang::VarDecl* var = Result.Nodes.getNodeAs<clang::VarDecl>("global");
-        const std::string& varName = var->getQualifiedNameAsString();
-
-        if (varName.substr(0, 1) == "_" && varName.substr(0, 2) != "__")
+        if(const clang::VarDecl* var = Result.Nodes.getNodeAs<clang::VarDecl>("var"))
         {
-            if (varName.size() >= 2 && std::isupper(varName[1]))
+            const std::string& varName = var->getQualifiedNameAsString();
+
+            if (varName.substr(0, 1) == "_" && varName.substr(0, 2) != "__")
             {
-                //TODO: Move this to a new check. This will simplify the checks
-                diag(var->getLocation(), "'%0' is reserved: identifiers beginning with '_' followed by an uppercase letter are reserved in every scope; consider '%1'")
-                    << varName << varName.substr(varName.find_first_not_of('_'));
+                diag(var->getLocation(), "'%0' is reserved: identifiers beginning with '_' are reserved in the global namespace")
+                        << varName;
 
                 m_Report.IncrementErrors();
             }
-            else
+        }
+        else if (const clang::CXXRecordDecl* classDeclaration = Result.Nodes.getNodeAs<clang::CXXRecordDecl>("classDefinition"))
+        {
+            const std::string& className = classDeclaration->getQualifiedNameAsString();
+
+            if (className.substr(0, 1) == "_" && className.substr(0, 2) != "__")
             {
-                diag(var->getLocation(), "'%0' is reserved: identifiers beginning with '_' are reserved in the global namespace")
-                    << varName;
+                diag(classDeclaration->getLocation(), "'%0' is reserved: identifiers beginning with '_' are reserved in the global namespace")
+                    << className;
 
                 m_Report.IncrementErrors();
             }
@@ -240,7 +436,8 @@ public:
     void addCheckFactories(clang::tidy::ClangTidyCheckFactories& factory) override
     {
         registerCheckFactory<GlobalVariableCheck>("cppward-pedantic-global-naming", factory);
-        registerCheckFactory<DoubleUnderscoreIdentifierCheck>("cppward-pedantic-variable-naming", factory);
+        registerCheckFactory<UnderscoreUpperCaseIdentifierCheck>("cppward-pedantic-underscore-uppercase-naming", factory);
+        registerCheckFactory<DoubleUnderscoreIdentifierCheck>("cppward-pedantic-identifier-naming", factory);
     }
 
 private:

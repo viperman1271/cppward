@@ -10,7 +10,7 @@ namespace CppWard
 {
 
 template <typename ModuleT, typename ArgT>
-class ClangTidyModuleRegistry
+class ClangTidyModuleRegistry final
 {
 public:
     template<typename U>
@@ -22,6 +22,8 @@ public:
     {
         clang::tidy::ClangTidyModuleRegistry::add_node(&m_Node);
     }
+
+    ~ClangTidyModuleRegistry() = default;
 
     ClangTidyModuleRegistry(const ClangTidyModuleRegistry&) = delete;
     ClangTidyModuleRegistry& operator=(const ClangTidyModuleRegistry&) = delete;

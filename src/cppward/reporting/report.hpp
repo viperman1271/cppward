@@ -8,7 +8,7 @@
 
 namespace CppWard
 {
-class Report
+class Report final
 {
 public:
     Report();

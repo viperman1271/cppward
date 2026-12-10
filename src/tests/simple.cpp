@@ -15,19 +15,55 @@ int __anotherGlobalVariable = 0;        // scoped variable : reserved
 class Boo_Class                         // class name : acceptable
 {
 public:
-    int __memberVariable{};             // data member: reserved
+    int __memberVariable{};             // data member : reserved
 };
 
-template<typename _Ty>
+template<typename _Ty>                  // typename : reserved
 class Templated__Class                  // class name : reserved
 {
 public:
-    void g(int _Ty) { }                 // parameter: reserved
-    int __templatedMemberVariable{};    // data member: reserved
-    int _TemplatedMemberVariable{};     // data member: reserved
+    void f(_Ty value) {}                // ok
+    void g(bool _Value){}               // parameter : reserved
+    int __templatedMemberVariable{};    // data member : reserved
+    int _TemplatedMemberVariable{};     // data member : reserved
 };
+
+class Foo                               // ok
+{
+public:
+    template<class _Ty>                 // typename : reserved
+    void TemplatedFunction(_Ty value)   // ok
+    {
+    }
+};
+
+class _Foo                              // class name : reserved
+{
+public:
+    void f(bool value__here){}          // variable : reserved
+};
+
+class _littleFoo                        // class name in global namespace : reserved
+{
+};
+
+namespace Something
+{
+class _Foo                              // class name : reserved
+{
+};
+
+class _littleFoo                        // class name : ok
+{
+
+};
+} // namespace Something
+
+// Currently 15 problems in this file
 
 int main()
 {
+    Templated__Class<int> a;
+    Templated__Class<bool> b;
     return 0;
 }
