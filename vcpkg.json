@@ -10,6 +10,7 @@
             "features": [
                 "clang-tools-extra"
             ]
-        }
+        },
+        "nlohmann-json"
     ]
 }

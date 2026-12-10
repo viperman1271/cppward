@@ -2,20 +2,26 @@
 // This code is licensed under the MIT License (MIT).
 // SPDX-License-Identifier: MIT
 
+#include <clang/clangtidymoduleregistry.hpp>
+#include <reporting/report.hpp>
+
 #include <clang/ASTMatchers/ASTMatchers.h>
 #include <clang-tidy/ClangTidyModule.h>
 #include <clang-tidy/ClangTidyCheck.h>
 #include <clang-tidy/tool/ClangTidyMain.h>
 #include <llvm/Support/CommandLine.h>
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <chrono>
+#include <filesystem>
+#include <format>
+#include <fstream>
 #include <limits>
 #include <sstream>
 #include <vector>
 
 #include <iostream>
-
-bool __helllo = false;
 
 namespace CppWard
 {
@@ -28,8 +34,9 @@ constexpr std::string_view Endl{ "\n" };
 class DoubleUnderscoreIdentifierCheck : public clang::tidy::ClangTidyCheck
 {
 public:
-    DoubleUnderscoreIdentifierCheck(llvm::StringRef Name, clang::tidy::ClangTidyContext* Ctx)
+    DoubleUnderscoreIdentifierCheck(llvm::StringRef Name, clang::tidy::ClangTidyContext* Ctx, Report& report)
         : ClangTidyCheck(Name, Ctx)
+        , m_Report(report)
     {
     }
 
@@ -125,6 +132,8 @@ public:
             {
                 diag(var->getLocation(), "'%0' is reserved: identifiers containing '__' are reserved in every scope")
                     << varName;
+
+                m_Report.IncrementErrors();
             }
         }
         else if (const clang::FieldDecl* field = Result.Nodes.getNodeAs<clang::FieldDecl>("field"))
@@ -135,6 +144,8 @@ public:
             {
                 diag(field->getLocation(), "'%0' is reserved: identifiers containing '__' are reserved in every scope")
                     << varName;
+
+                m_Report.IncrementErrors();
             }
         }
         else if (const clang::ClassTemplateDecl* classTemplate = Result.Nodes.getNodeAs<clang::ClassTemplateDecl>("classTemplate"))
@@ -147,17 +158,23 @@ public:
                 {
                     diag(templateParameter->getLocation(), "'%0' is reserved: identifiers containing '__' are reserved in every scope")
                         << templateParamName;
+
+                    m_Report.IncrementErrors();
                 }
             }
         }
     }
+
+private:
+    Report& m_Report;
 };
 
 class GlobalVariableCheck : public clang::tidy::ClangTidyCheck
 {
 public:
-    GlobalVariableCheck(llvm::StringRef Name, clang::tidy::ClangTidyContext* Ctx)
+    GlobalVariableCheck(llvm::StringRef Name, clang::tidy::ClangTidyContext* Ctx, Report& report)
         : ClangTidyCheck(Name, Ctx)
+        , m_Report(report)
     {
     }
 
@@ -185,61 +202,61 @@ public:
                 //TODO: Move this to a new check. This will simplify the checks
                 diag(var->getLocation(), "'%0' is reserved: identifiers beginning with '_' followed by an uppercase letter are reserved in every scope; consider '%1'")
                     << varName << varName.substr(varName.find_first_not_of('_'));
+
+                m_Report.IncrementErrors();
             }
             else
             {
                 diag(var->getLocation(), "'%0' is reserved: identifiers beginning with '_' are reserved in the global namespace")
                     << varName;
+
+                m_Report.IncrementErrors();
             }
         }
     }
+
+private:
+    Report& m_Report;
 };
 
-class PedanticModule : public clang::tidy::ClangTidyModule 
+class PedanticModule final : public clang::tidy::ClangTidyModule 
 {
 public:
-    void addCheckFactories(clang::tidy::ClangTidyCheckFactories& F) override
+    PedanticModule(Report& report)
+        : m_Report(report)
     {
-        F.registerCheck<GlobalVariableCheck>("cppward-pedantic-global-naming");
-        F.registerCheck<DoubleUnderscoreIdentifierCheck>("cppward-pedantic-variable-naming");
     }
+
+    template<class TCheck>
+    void registerCheckFactory(llvm::StringRef checkName, clang::tidy::ClangTidyCheckFactories& factory)
+    {
+        factory.registerCheckFactory(checkName,
+                                    [&report = m_Report](llvm::StringRef Name, clang::tidy::ClangTidyContext* Context) 
+                                    {
+                                         return std::make_unique<TCheck>(Name, Context, report);
+                                    });
+    }
+
+    void addCheckFactories(clang::tidy::ClangTidyCheckFactories& factory) override
+    {
+        registerCheckFactory<GlobalVariableCheck>("cppward-pedantic-global-naming", factory);
+        registerCheckFactory<DoubleUnderscoreIdentifierCheck>("cppward-pedantic-variable-naming", factory);
+    }
+
+private:
+    Report& m_Report;
 };
 
 } // namespace CppWard
 
-static clang::tidy::ClangTidyModuleRegistry::Add<CppWard::PedanticModule> X("cppward-pedantic", "Pedantic checks.");
+//static clang::tidy::ClangTidyModuleRegistry::Add<CppWard::PedanticModule> X("cppward-pedantic", "Pedantic checks.");
 
 static llvm::cl::opt<bool> Verbose("verbose", llvm::cl::desc("Print the arguments passed to clang-tidy"), llvm::cl::init(false));
+static llvm::cl::opt<std::string> Report("report", llvm::cl::desc("Outputs a json report to the given path"), llvm::cl::init(std::string{}));
 
 int main(int argc, const char** argv)
 {
-    if (argc == 0)
-    {
-        llvm::errs() << "No arguments" << CppWard::Endl;
-    }
-
-    std::vector<const char*> args(argv, argv + argc);
-    //args.insert(args.begin() + 1, "-checks=-*,cppward-*");
-
-    // Simple command line argument parsing here - we just want to find verbose. If we need this expanded in the future, use something else
-    const bool verbose = std::any_of(args.begin(), args.end(), [](const char* val) { return strcmp(val, "--verbose") == 0 || strcmp(val, "-verbose") == 0; });
-
-    constexpr size_t maxArgs = std::numeric_limits<int>::max();
-    if (args.size() > maxArgs)
-    {
-        llvm::errs() << "Too many arguments [" << args.size() << ", max: " << maxArgs << "]" << CppWard::Endl;
-        return -1;
-    }
-
-//     if (verbose)
-//     {
-//         std::erase_if(args, [](const char* val) { return strcmp(val, "--verbose") == 0 || strcmp(val, "-verbose") == 0; });
-//     }
-
-    argc = static_cast<int>(args.size());
-    argv = args.data();
-
-    if (verbose)
+    if (Verbose.getValue())
     {
         for (int i = 0; i < argc; ++i)
         {
@@ -247,5 +264,34 @@ int main(int argc, const char** argv)
         }
     }
 
-    return clang::tidy::clangTidyMain(argc, argv);
+    CppWard::Report report;
+
+    CppWard::ClangTidyModuleRegistry<CppWard::PedanticModule, CppWard::Report&> cppwardPedantic("cppward-pedantic", "Pedantic checks.", report);
+
+    const int returnVal = clang::tidy::clangTidyMain(argc, argv);
+
+    if (!Report.empty())
+    {
+        const std::filesystem::path path{ std::filesystem::weakly_canonical(Report.getValue()) };
+
+        std::filesystem::create_directories(path.parent_path());
+
+        std::ofstream file(path, std::ios::out);
+        if (file.is_open())
+        {
+            nlohmann::json json;
+
+            const std::chrono::zoned_time now = std::chrono::zoned_time{ std::chrono::current_zone(), std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()) };
+            json["date"] = std::format("{:%Y/%m/%d %H:%M:%S}", now);
+            json["total_issues"] = report.GetNumErrors();
+
+            file << json.dump(4) << std::endl;
+        }
+        else
+        {
+            llvm::errs() << "Could not open \"" << path.string() << "\" for writing." << CppWard::Endl;
+        }
+    }
+
+    return returnVal;
 }

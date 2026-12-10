@@ -28,8 +28,10 @@ if(MSVC AND NOT DEFINED MSVC_DIA_SDK_DIR AND NOT DEFINED ENV{VSINSTALLDIR})
         set(MSVC_DIA_SDK_DIR "${CPPWARD_VS_DIR}/DIA SDK" CACHE PATH "Path to the DIA SDK")
     endif()
 endif()
-find_package(LLVM CONFIG REQUIRED)
+
 find_package(Clang CONFIG REQUIRED)
+find_package(LLVM CONFIG REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
 message(STATUS "Found LLVM ${LLVM_PACKAGE_VERSION} in ${LLVM_DIR}")
 
 source_group("" FILES
@@ -37,15 +39,28 @@ source_group("" FILES
     vcpkg.json
 )
 
+source_group("clang" FILES
+    src/cppward/clang/clangtidymoduleregistry.hpp
+)
+
+source_group("reporting" FILES
+    src/cppward/reporting/report.cpp
+    src/cppward/reporting/report.hpp
+)
+
 add_executable(cppward
+    src/cppward/clang/clangtidymoduleregistry.hpp
+    src/cppward/reporting/report.cpp
+    src/cppward/reporting/report.hpp
     src/cppward/main.cpp
     vcpkg.json
 )
 
 target_include_directories(cppward SYSTEM PRIVATE ${LLVM_INCLUDE_DIRS} ${CLANG_INCLUDE_DIRS})
+target_include_directories(cppward PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/cppward)
 separate_arguments(CPPWARD_LLVM_DEFINITIONS NATIVE_COMMAND "${LLVM_DEFINITIONS}")
 target_compile_definitions(cppward PRIVATE ${CPPWARD_LLVM_DEFINITIONS})
-target_link_libraries(cppward PRIVATE clangTidy clangTidyMain)
+target_link_libraries(cppward PRIVATE clangTidy clangTidyMain nlohmann_json::nlohmann_json)
 
 if(MSVC)
     target_compile_options(cppward PRIVATE /W4 /permissive- /utf-8)
