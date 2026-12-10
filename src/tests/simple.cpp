@@ -2,6 +2,9 @@
 // This code is licensed under the MIT License (MIT).
 // SPDX-License-Identifier: MIT
 
+class _Foo;                             // forward declaration : ignore
+extern int _globalVariable;             // extern declaration : ignore
+
 int _globalVariable = 0;                // global variable : reserved
 int _GlobalVariable = 0;                // global variable : reserved
 int __superglobalVariable = 0;          // global variable : reserved
@@ -35,6 +38,11 @@ public:
     void TemplatedFunction(_Ty value)   // ok
     {
     }
+
+    template<class Type__Name>          // typename : reserved
+    void TemplatedFunction2(Type__Name value) // ok
+    {
+    }
 };
 
 class _Foo                              // class name : reserved
@@ -59,7 +67,7 @@ class _littleFoo                        // class name : ok
 };
 } // namespace Something
 
-// Currently 15 problems in this file
+// Currently 16 problems in this file (two are doubled)
 
 int main()
 {
