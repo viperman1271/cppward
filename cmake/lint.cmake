@@ -132,6 +132,13 @@ if("text" IN_LIST STEPS)
     foreach(file IN LISTS CPP_FILES)
         file(READ "${file}" content)
 
+        # Test inputs under src/tests may use plain enum on purpose (docs/adr/0004-plain-enum-in-tests.md).
+        file(RELATIVE_PATH relFile "${ROOT}" "${file}")
+        set(isTestInput FALSE)
+        if(relFile MATCHES "^src/tests/")
+            set(isTestInput TRUE)
+        endif()
+
         # 4.8: copyright header, then exactly one blank line.
         if(NOT content MATCHES "${headerRegex}")
             report("${file}" 1 "missing or malformed copyright header, or not followed by exactly one blank line (section 4.8)")
@@ -177,7 +184,7 @@ if("text" IN_LIST STEPS)
             string(REGEX REPLACE "//.*$" "" code "${code}")
 
             # 2.4: enum class, never plain enum.
-            if(code MATCHES "(^|[^A-Za-z0-9_])enum[ \t]+" AND NOT code MATCHES "(^|[^A-Za-z0-9_])enum[ \t]+(class|struct)[^A-Za-z0-9_]")
+            if(NOT isTestInput AND code MATCHES "(^|[^A-Za-z0-9_])enum[ \t]+" AND NOT code MATCHES "(^|[^A-Za-z0-9_])enum[ \t]+(class|struct)[^A-Za-z0-9_]")
                 report("${file}" ${lineNumber} "use enum class, not plain enum (section 2.4)")
             endif()
 
