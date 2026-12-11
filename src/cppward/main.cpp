@@ -140,6 +140,16 @@ public:
             this);
 
         Finder->addMatcher(
+            clang::ast_matchers::functionTemplateDecl(
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(        // skip fields nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),    // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))), // an instantiated function template (local classes); so each template is reported once, from its definition
+                clang::ast_matchers::isExpansionInMainFile())                                                  // skip headers (incl. the STL)
+                .bind("template"),                                                                             // templates as "template", for their template parameters
+            this);
+
+        Finder->addMatcher(
             clang::ast_matchers::cxxRecordDecl(
                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated (::ClassName)
                 clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip classes that are instantiations
@@ -321,7 +331,7 @@ public:
                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),
                 clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()), // skip variable template instantiations; the template is reported once
                 clang::ast_matchers::isExpansionInMainFile())                                // skip headers (incl. the STL)
-                .bind("var"),
+                .bind("decl"),
             this);
 
         Finder->addMatcher(
@@ -333,7 +343,7 @@ public:
                         clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
                         clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
                 clang::ast_matchers::isExpansionInMainFile())                                                   // skip headers (incl. the STL)
-                .bind("classDefinition"),
+                .bind("decl"),
             this);
     }
 
@@ -356,13 +366,9 @@ public:
     {
         const clang::SourceManager& sourceManager = *Result.SourceManager;
 
-        if (const clang::VarDecl* const var = Result.Nodes.getNodeAs<clang::VarDecl>("var"))
+        if (const clang::NamedDecl* const decl = Result.Nodes.getNodeAs<clang::NamedDecl>("decl"))
         {
-            Validate(var, sourceManager);
-        }
-        else if (const clang::CXXRecordDecl* const classDeclaration = Result.Nodes.getNodeAs<clang::CXXRecordDecl>("classDefinition"))
-        {
-            Validate(classDeclaration, sourceManager);
+            Validate(decl, sourceManager);
         }
     }
 
