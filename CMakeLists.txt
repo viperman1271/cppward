@@ -87,7 +87,7 @@ if(BUILD_TESTING)
     include(Catch)
 
     add_executable(cppward_tests
-        src/tests/test_pedantic.cpp
+        src/tests/test_inputs.cpp
     )
 
     target_compile_definitions(cppward_tests PRIVATE
