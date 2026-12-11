@@ -9,6 +9,10 @@ int _globalVariable = 0;                // global variable : reserved
 int _GlobalVariable = 0;                // global variable : reserved
 int __superglobalVariable = 0;          // global variable : reserved
 
+int _functionLower();                   // function : reserved
+int _FunctionUpper();                   // function : reserved
+int __FunctionDoubleUnderscore();       // function : reserved
+
 namespace
 {
 int _anotherGlobalVariable = 0;         // scoped variable : ok
@@ -53,6 +57,10 @@ public:
 
 class _littleFoo                        // class name in global namespace : reserved
 {
+public:
+    int _functionLower();               // function : ok
+    int _FunctionUpper();               // function : reserved
+    int __FunctionDoubleUnderscore();   // function : reserved
 };
 
 namespace Something
@@ -67,7 +75,7 @@ class _littleFoo                        // class name : ok
 };
 } // namespace Something
 
-// Currently 16 problems in this file (two are doubled)
+// Currently 21 problems in this file (two are doubled)
 
 int main()
 {
