@@ -32,6 +32,31 @@ constexpr std::string_view Endl{ "\r\n" };
 constexpr std::string_view Endl{ "\n" };
 #endif
 
+constexpr uint64_t FNV1A_BASIS_64 = 14695981039346656037ull;
+constexpr uint64_t FNV1A_PRIME_64 = 1099511628211ull;
+
+constexpr uint64_t Fnv1a64(const char* str, uint64_t hash = FNV1A_BASIS_64) noexcept
+{
+    return (*str == '\0') ? hash : Fnv1a64(str + 1, (hash ^ static_cast<uint64_t>(static_cast<uint8_t>(*str))) * FNV1A_PRIME_64);
+}
+
+constexpr uint64_t Fnv1a64(std::string_view str) noexcept
+{
+    uint64_t hash = FNV1A_BASIS_64;
+    for (char c : str)
+    {
+        hash ^= static_cast<uint64_t>(static_cast<uint8_t>(c));
+        hash *= FNV1A_PRIME_64;
+    }
+    return hash;
+}
+
+inline uint64_t Fnv1a64(const std::string& str) noexcept
+{
+    return Fnv1a64(std::string_view(str));
+}
+
+
 namespace
 {
 // Each identifier gets one warning, even when it breaks several reserved-name rules. The checks defer in this order:
@@ -101,7 +126,7 @@ public:
                         clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
                         clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()),      // an instantiated function template
                         clang::ast_matchers::varDecl(clang::ast_matchers::isTemplateInstantiation()))))),       // an instantiated variable template; so each template is reported once, from its definition
-                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                 // skip system headers (incl. the STL)
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);
 
@@ -114,7 +139,7 @@ public:
                         clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
                         clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()),      // an instantiated function template
                         clang::ast_matchers::varDecl(clang::ast_matchers::isTemplateInstantiation()))))),       // an instantiated variable template; so each template is reported once, from its definition
-                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                 // skip system headers (incl. the STL)
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this); 
 
@@ -125,7 +150,7 @@ public:
                     clang::ast_matchers::anyOf(                                                                 // ...any one of:
                         clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
                         clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
-                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                 // skip system headers (incl. the STL)
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);                                                                                              // this check receives the matches in check()
 
@@ -135,18 +160,18 @@ public:
                     clang::ast_matchers::anyOf(                                                                 // ...any one of:
                         clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
                         clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
-                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                 // skip system headers (incl. the STL)
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
                 .bind("template"),                                                                              // templates as "template", for their template parameters
             this);
 
         Finder->addMatcher(
             clang::ast_matchers::functionTemplateDecl(
-                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(        // skip fields nested inside any declaration that is...
-                    clang::ast_matchers::anyOf(                                                                // ...any one of:
-                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),    // an instantiated class template
-                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))), // an instantiated function template (local classes); so each template is reported once, from its definition
-                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                // skip system headers (incl. the STL)
-                .bind("template"),                                                                             // templates as "template", for their template parameters
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
+                .bind("template"),                                                                              // templates as "template", for their template parameters
             this);
 
         Finder->addMatcher(
@@ -157,20 +182,30 @@ public:
                     clang::ast_matchers::anyOf(                                                                 // ...any one of:
                         clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
                         clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
-                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                 // skip system headers (incl. the STL)
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);
 
         Finder->addMatcher(
             clang::ast_matchers::functionDecl(
-                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                // skip compiler-generated
-                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                   // skip classes that are instantiations
-                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(        // skip fields nested inside any declaration that is...
-                    clang::ast_matchers::anyOf(                                                                // ...any one of:
-                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),    // an instantiated class template
-                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))), // an instantiated function template (local classes); so each template is reported once, from its definition
-                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                // skip system headers (incl. the STL)
-                .bind("decl"),                                                                                 // every matcher binds one node; plain declarations as "decl"
+                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated
+                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip classes that are instantiations
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
+                .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
+            this);
+
+        Finder->addMatcher(
+            clang::ast_matchers::bindingDecl(                                                                   // every structured binding name
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip bindings nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template; so each template is reported once, from its definition
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
+                .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);
     }
 
@@ -178,12 +213,13 @@ public:
     {
         const llvm::StringRef name = decl->getName();
 
-        if (ContainsDoubleUnderscore(name) && IsReportingDecl(decl, sourceManager))
+        if (ContainsDoubleUnderscore(name) && IsReportingDecl(decl, sourceManager) && !m_Report.Exists(decl->getLocation().getHashValue(), Report::IncidentType::PedanticDoubleUnderscore))
         {
             diag(decl->getLocation(), "'%0' is reserved: identifiers containing '__' are reserved in every scope")
                 << name;
 
             m_Report.IncrementErrors();
+            m_Report.AddIncident(decl->getLocation().getHashValue(), Report::IncidentType::PedanticDoubleUnderscore);
         }
     }
 
@@ -242,7 +278,7 @@ public:
                         clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
                         clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()),      // an instantiated function template
                         clang::ast_matchers::varDecl(clang::ast_matchers::isTemplateInstantiation()))))),       // an instantiated variable template; so each template is reported once, from its definition
-                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                 // skip system headers (incl. the STL)
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this); 
 
@@ -253,7 +289,7 @@ public:
                     clang::ast_matchers::anyOf(                                                                 // ...any one of:
                         clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
                         clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
-                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                 // skip system headers (incl. the STL)
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);                                                                                              // this check receives the matches in check()
 
@@ -263,7 +299,7 @@ public:
                     clang::ast_matchers::anyOf(                                                                 // ...any one of:
                         clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
                         clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
-                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                 // skip system headers (incl. the STL)
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
                 .bind("template"),                                                                              // templates as "template", for their template parameters
             this);
 
@@ -273,7 +309,7 @@ public:
                     clang::ast_matchers::anyOf(                                                                 // ...any one of:
                         clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
                         clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
-                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                 // skip system headers (incl. the STL)
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
                 .bind("template"),                                                                              // templates as "template", for their template parameters
             this);
 
@@ -285,20 +321,30 @@ public:
                     clang::ast_matchers::anyOf(                                                                 // ...any one of:
                         clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
                         clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
-                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                 // skip system headers (incl. the STL)
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);
 
         Finder->addMatcher(
             clang::ast_matchers::functionDecl(
-                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                // skip compiler-generated
-                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                   // skip classes that are instantiations
-                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(        // skip fields nested inside any declaration that is...
-                    clang::ast_matchers::anyOf(                                                                // ...any one of:
-                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),    // an instantiated class template
-                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))), // an instantiated function template (local classes); so each template is reported once, from its definition
-                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                // skip system headers (incl. the STL)
-                .bind("decl"),                                                                                 // every matcher binds one node; plain declarations as "decl"
+                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated
+                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip classes that are instantiations
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
+                .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
+            this);
+
+        Finder->addMatcher(
+            clang::ast_matchers::bindingDecl(                                                                   // every structured binding name
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip bindings nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template; so each template is reported once, from its definition
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
+                .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);
     }
 
@@ -307,12 +353,13 @@ public:
         const llvm::StringRef name = decl->getName();
 
         // Names containing '__' are reported by DoubleUnderscoreIdentifierCheck.
-        if (StartsWithUnderscoreUppercase(name) && !ContainsDoubleUnderscore(name) && IsReportingDecl(decl, sourceManager))
+        if (StartsWithUnderscoreUppercase(name) && !ContainsDoubleUnderscore(name) && IsReportingDecl(decl, sourceManager) && !m_Report.Exists(decl->getLocation().getHashValue(), Report::IncidentType::PedanticUnderscoreUppercase))
         {
             diag(decl->getLocation(), "'%0' is reserved: identifiers beginning with '_' followed by an uppercase letter are reserved in every scope; consider '%1'")
                 << name << name.substr(name.find_first_not_of('_'));
 
             m_Report.IncrementErrors();
+            m_Report.AddIncident(decl->getLocation().getHashValue(), Report::IncidentType::PedanticUnderscoreUppercase);
         }
     }
 
@@ -366,20 +413,30 @@ public:
                     clang::ast_matchers::anyOf(                                                                 // ...any one of:
                         clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
                         clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
-                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                 // skip system headers (incl. the STL)
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
                 .bind("decl"),
             this);
 
         Finder->addMatcher(
             clang::ast_matchers::functionDecl(
-                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                // skip compiler-generated
-                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                   // skip classes that are instantiations
-                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(        // skip fields nested inside any declaration that is...
-                    clang::ast_matchers::anyOf(                                                                // ...any one of:
-                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),    // an instantiated class template
-                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))), // an instantiated function template (local classes); so each template is reported once, from its definition
-                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                // skip system headers (incl. the STL)
-                .bind("decl"),                                                                                 // every matcher binds one node; plain declarations as "decl"
+                clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated
+                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip classes that are instantiations
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template (local classes); so each template is reported once, from its definition
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
+                .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
+            this);
+
+        Finder->addMatcher(
+            clang::ast_matchers::bindingDecl(                                                                   // every structured binding name
+                clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip bindings nested inside any declaration that is...
+                    clang::ast_matchers::anyOf(                                                                 // ...any one of:
+                        clang::ast_matchers::cxxRecordDecl(clang::ast_matchers::isTemplateInstantiation()),     // an instantiated class template
+                        clang::ast_matchers::functionDecl(clang::ast_matchers::isTemplateInstantiation()))))),  // an instantiated function template; so each template is reported once, from its definition
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
+                .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);
     }
 
@@ -389,12 +446,13 @@ public:
 
         // Only names declared in the global namespace (extern "C" blocks are transparent). Names containing '__' or
         // starting with '_' and an uppercase letter are reserved everywhere and reported by the stricter checks.
-        if (name.starts_with("_") && !ContainsDoubleUnderscore(name) && !StartsWithUnderscoreUppercase(name) && decl->getDeclContext()->getRedeclContext()->isTranslationUnit() && IsReportingDecl(decl, sourceManager))
+        if (name.starts_with("_") && !ContainsDoubleUnderscore(name) && !StartsWithUnderscoreUppercase(name) && decl->getDeclContext()->getRedeclContext()->isTranslationUnit() && IsReportingDecl(decl, sourceManager) && !m_Report.Exists(decl->getLocation().getHashValue(), Report::IncidentType::PedanticUnderscoreGlobal))
         {
             diag(decl->getLocation(), "'%0' is reserved: identifiers beginning with '_' are reserved in the global namespace")
                 << name;
 
             m_Report.IncrementErrors();
+            m_Report.AddIncident(decl->getLocation().getHashValue(), Report::IncidentType::PedanticUnderscoreGlobal);
         }
     }
 

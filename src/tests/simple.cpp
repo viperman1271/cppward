@@ -2,12 +2,22 @@
 // This code is licensed under the MIT License (MIT).
 // SPDX-License-Identifier: MIT
 
+#include <tuple>
+
 class _Foo;                             // forward declaration : ignore
 extern int _globalVariable;             // extern declaration : ignore
 
 int _globalVariable = 0;                // global variable : reserved
 int _GlobalVariable = 0;                // global variable : reserved
 int __superglobalVariable = 0;          // global variable : reserved
+
+auto [_bindingLower,                    // global structured binding : reserved
+      _BindingUpper,                    // global structured binding : reserved
+      __bindingLead,                    // global structured binding : reserved
+      binding__Middle,                  // global structured binding : reserved
+      bindingTrail__,                   // global structured binding : reserved
+      bindingOk] =                      // global structured binding : ok
+    std::tuple<int, float, double, bool, char, int>{ 1, 12.1f, 3.0, true, 'c', 6 };
 
 int _functionLower();                   // function : reserved
 int _FunctionUpper();                   // function : reserved
@@ -75,11 +85,16 @@ class _littleFoo                        // class name : ok
 };
 } // namespace Something
 
-// Currently 21 problems in this file (two are doubled)
+// Currently 26 problems in this file (two are doubled)
 
 int main()
 {
     Templated__Class<int> a;
     Templated__Class<bool> b;
+
+    Foo foo;
+    foo.TemplatedFunction<int>(1);
+    foo.TemplatedFunction2<int>(1);
+
     return 0;
 }

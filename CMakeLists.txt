@@ -48,10 +48,15 @@ source_group("reporting" FILES
     src/cppward/reporting/report.hpp
 )
 
+source_group("utils" FILES
+    src/cppward/utils/hash.hpp
+)
+
 add_executable(cppward
     src/cppward/clang/clangtidymoduleregistry.hpp
     src/cppward/reporting/report.cpp
     src/cppward/reporting/report.hpp
+    src/cppward/utils/hash.hpp
     src/cppward/main.cpp
     vcpkg.json
 )
@@ -105,6 +110,23 @@ if(BUILD_TESTING)
     endif()
 
     catch_discover_tests(cppward_tests)
+
+    # Unit tests: exercise project code directly, without running cppward
+    add_executable(cppward_unit_tests
+        src/tests/test_hash.cpp
+        src/tests/test_report.cpp
+    )
+
+    target_include_directories(cppward_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/cppward)
+    target_link_libraries(cppward_unit_tests PRIVATE Catch2::Catch2WithMain)
+
+    if(MSVC)
+        target_compile_options(cppward_unit_tests PRIVATE /W4 /permissive- /utf-8)
+    else()
+        target_compile_options(cppward_unit_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    catch_discover_tests(cppward_unit_tests)
 endif()
 
 # Reformats every C++ file with clang-format: cmake --build build --target format
