@@ -23,7 +23,7 @@ public:
 
     struct IncidentInfo
     {
-        unsigned Location;
+        std::uint32_t Location;
         IncidentType Type;
 
         std::uint64_t Hash() const

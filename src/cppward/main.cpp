@@ -34,31 +34,6 @@ constexpr std::string_view Endl{ "\r\n" };
 constexpr std::string_view Endl{ "\n" };
 #endif
 
-constexpr uint64_t FNV1A_BASIS_64 = 14695981039346656037ull;
-constexpr uint64_t FNV1A_PRIME_64 = 1099511628211ull;
-
-constexpr uint64_t Fnv1a64(const char* str, uint64_t hash = FNV1A_BASIS_64) noexcept
-{
-    return (*str == '\0') ? hash : Fnv1a64(str + 1, (hash ^ static_cast<uint64_t>(static_cast<uint8_t>(*str))) * FNV1A_PRIME_64);
-}
-
-constexpr uint64_t Fnv1a64(std::string_view str) noexcept
-{
-    uint64_t hash = FNV1A_BASIS_64;
-    for (char c : str)
-    {
-        hash ^= static_cast<uint64_t>(static_cast<uint8_t>(c));
-        hash *= FNV1A_PRIME_64;
-    }
-    return hash;
-}
-
-inline uint64_t Fnv1a64(const std::string& str) noexcept
-{
-    return Fnv1a64(std::string_view(str));
-}
-
-
 namespace
 {
 // Each identifier gets one warning, even when it breaks several reserved-name rules. The checks defer in this order:
