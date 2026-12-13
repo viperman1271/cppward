@@ -3,14 +3,15 @@
 // SPDX-License-Identifier: MIT
 
 #include <clang/clangtidymoduleregistry.hpp>
+#include <clang/tidymain.hpp>
 #include <reporting/report.hpp>
 
 #include <clang/ASTMatchers/ASTMatchers.h>
 #include <clang-tidy/ClangTidyModule.h>
 #include <clang-tidy/ClangTidyCheck.h>
-#include <clang-tidy/tool/ClangTidyMain.h>
 #include <llvm/ADT/StringExtras.h>
 #include <llvm/Support/CommandLine.h>
+#include <llvm/Support/InitLLVM.h>
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -20,6 +21,7 @@
 #include <fstream>
 #include <limits>
 #include <sstream>
+#include <string_view>
 #include <vector>
 
 #include <iostream>
@@ -507,14 +509,33 @@ static llvm::cl::opt<std::string> Report("report", llvm::cl::desc("Outputs a jso
 
 int main(int argc, const char** argv)
 {
+    // First, and only once: on Windows it replaces argc/argv with the UTF-8 process command line,
+    // so arguments are added after it. The vendored driver (clang/tidymain.cpp) does not construct it.
+    const llvm::InitLLVM initLlvm(argc, argv);
+
+    constexpr const char* CHECKS_ARGUMENT = "--checks=cppward-*";
+
     std::vector<const char*> args(argv, argv + argc);
+
+    // Options end at "--"; what follows goes to the compiler. -checks may occur only once, so the
+    // cppward checks are added only when the caller did not choose checks.
+    const std::vector<const char*>::const_iterator firstOption = args.empty() ? args.cend() : args.cbegin() + 1;
+    const std::vector<const char*>::const_iterator optionsEnd = std::find_if(firstOption, args.cend(), [](const char* val) { return std::string_view{ val } == "--"; });
+    const bool hasChecks = std::any_of(firstOption, optionsEnd, [](const char* val) { const std::string_view arg{ val }; return arg.starts_with("-checks") || arg.starts_with("--checks"); });
+
+    if (!hasChecks)
+    {
+        // Straight after the program name, so it stays before "--".
+        args.insert(firstOption, CHECKS_ARGUMENT);
+    }
+
     const bool verbose = std::any_of(args.begin(), args.end(), [](const char* val) { return strcmp(val, "--verbose") == 0 || strcmp(val, "-verbose") == 0; });
 
     if (verbose)
     {
-        for (int i = 0; i < argc; ++i)
+        for (std::size_t i = 0; i < args.size(); ++i)
         {
-            llvm::errs() << i << ": [" << argv[i] << "]" << CppWard::Endl;
+            llvm::errs() << i << ": [" << args[i] << "]" << CppWard::Endl;
         }
     }
 
@@ -522,7 +543,7 @@ int main(int argc, const char** argv)
 
     CppWard::ClangTidyModuleRegistry<CppWard::PedanticModule, CppWard::Report&> cppwardPedantic("cppward-pedantic", "Pedantic checks.", report);
 
-    const int returnVal = clang::tidy::clangTidyMain(argc, argv);
+    const int returnVal = CppWard::TidyMain(static_cast<int>(args.size()), args.data());
 
     if (!Report.empty())
     {

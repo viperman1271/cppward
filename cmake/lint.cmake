@@ -73,6 +73,13 @@ if(NOT gitResult EQUAL 0)
 endif()
 string(REGEX REPLACE "\r?\n" ";" fileList "${fileList}")
 
+# Third-party code copied into the repository keeps its upstream style and is not linted
+# (docs/adr/0005-vendored-clang-tidy-driver.md).
+set(VENDORED_FILES
+    src/cppward/clang/tidymain.cpp
+)
+list(REMOVE_ITEM fileList ${VENDORED_FILES})
+
 set(ALL_FILES)
 set(CPP_FILES)
 set(TIDY_FILES)
