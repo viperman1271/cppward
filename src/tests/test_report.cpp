@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 #include <catch2/catch_test_macros.hpp>
-#include <reporting/report.hpp>
+#include <cppward/reporting/report.hpp>
 
 TEST_CASE("Validate hashing works as expected")
 {

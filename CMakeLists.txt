@@ -110,6 +110,13 @@ endif()
 if(NOT LLVM_ENABLE_RTTI)
     target_compile_options(cppward PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/GR-,-fno-rtti>)
 endif()
+# The Visual Studio generator writes no compile_commands.json, so lint.cmake reads cppward's include
+# directories (LLVM, Clang, vcpkg, generated) and definitions from this file instead
+file(GENERATE
+    OUTPUT "${CMAKE_BINARY_DIR}/lint-flags.cmake"
+    CONTENT "set(LINT_INCLUDE_DIRS \"$<TARGET_PROPERTY:cppward,INCLUDE_DIRECTORIES>\")\nset(LINT_DEFINITIONS \"$<TARGET_PROPERTY:cppward,COMPILE_DEFINITIONS>\")\n"
+)
+
 # Coding standard checks (docs/adr/0002-linting.md): cmake --build build --target lint
 add_custom_target(lint
     COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/lint.cmake
@@ -150,7 +157,7 @@ if(BUILD_TESTING)
         src/tests/test_report.cpp
     )
 
-    target_include_directories(cppward_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/cppward)
+    target_include_directories(cppward_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(cppward_unit_tests PRIVATE Catch2::Catch2WithMain)
 
     if(MSVC)

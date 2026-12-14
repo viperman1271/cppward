@@ -29,9 +29,9 @@
 namespace CppWard
 {
 #ifdef _WIN32
-constexpr std::string_view Endl{ "\r\n" };
+constexpr std::string_view Endl{ "\r\n" }; // NOLINT(readability-identifier-naming)
 #else
-constexpr std::string_view Endl{ "\n" };
+constexpr std::string_view Endl{ "\n" }; // NOLINT(readability-identifier-naming)
 #endif
 
 namespace
@@ -85,15 +85,15 @@ namespace
 class DoubleUnderscoreIdentifierCheck final : public clang::tidy::ClangTidyCheck
 {
 public:
-    DoubleUnderscoreIdentifierCheck(llvm::StringRef Name, clang::tidy::ClangTidyContext* Ctx, Report& report)
-        : ClangTidyCheck(Name, Ctx)
+    DoubleUnderscoreIdentifierCheck(llvm::StringRef name, clang::tidy::ClangTidyContext* ctx, Report& report)
+        : ClangTidyCheck(name, ctx)
         , m_Report(report)
     {
     }
 
-    void registerMatchers(clang::ast_matchers::MatchFinder* Finder) override
+    void registerMatchers(clang::ast_matchers::MatchFinder* finder) override
     {
-        Finder->addMatcher(                                                                                     // register one matcher on the finder
+        finder->addMatcher(                                                                                     // register one matcher on the finder
             clang::ast_matchers::varDecl(                                                                       // every variable declaration (globals, locals, statics, members, parameters)
                 clang::ast_matchers::unless(clang::ast_matchers::parmVarDecl()),
                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated variables (range-for __range/__begin, lambda captures)
@@ -107,7 +107,7 @@ public:
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);
 
-        Finder->addMatcher(                                                                                     // register one matcher on the finder
+        finder->addMatcher(                                                                                     // register one matcher on the finder
             clang::ast_matchers::parmVarDecl(                                                                   // every variable declaration (globals, locals, statics, members, parameters)
                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated variables (range-for __range/__begin, lambda captures)
                 clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip variables that are themselves instantiations (variable template specializations)
@@ -120,7 +120,7 @@ public:
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);
 
-        Finder->addMatcher(                                                                                     // register one matcher on the finder
+        finder->addMatcher(                                                                                     // register one matcher on the finder
             clang::ast_matchers::fieldDecl(                                                                     // every non-static data member (incl. bit-fields)
                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated fields (lambda capture fields, anonymous struct/union members)
                 clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
@@ -131,7 +131,7 @@ public:
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);                                                                                              // this check receives the matches in check()
 
-        Finder->addMatcher(
+        finder->addMatcher(
             clang::ast_matchers::classTemplateDecl(
                 clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
                     clang::ast_matchers::anyOf(                                                                 // ...any one of:
@@ -141,7 +141,7 @@ public:
                 .bind("template"),                                                                              // templates as "template", for their template parameters
             this);
 
-        Finder->addMatcher(
+        finder->addMatcher(
             clang::ast_matchers::functionTemplateDecl(
                 clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
                     clang::ast_matchers::anyOf(                                                                 // ...any one of:
@@ -151,7 +151,7 @@ public:
                 .bind("template"),                                                                              // templates as "template", for their template parameters
             this);
 
-        Finder->addMatcher(
+        finder->addMatcher(
             clang::ast_matchers::cxxRecordDecl(
                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated (::ClassName)
                 clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip classes that are instantiations
@@ -163,7 +163,7 @@ public:
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);
 
-        Finder->addMatcher(
+        finder->addMatcher(
             clang::ast_matchers::functionDecl(
                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated
                 clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip classes that are instantiations
@@ -175,7 +175,7 @@ public:
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);
 
-        Finder->addMatcher(
+        finder->addMatcher(
             clang::ast_matchers::bindingDecl(                                                                   // every structured binding name
                 clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip bindings nested inside any declaration that is...
                     clang::ast_matchers::anyOf(                                                                 // ...any one of:
@@ -200,15 +200,15 @@ public:
         }
     }
 
-    void check(const clang::ast_matchers::MatchFinder::MatchResult& Result) override
+    void check(const clang::ast_matchers::MatchFinder::MatchResult& result) override
     {
-        const clang::SourceManager& sourceManager = *Result.SourceManager;
+        const clang::SourceManager& sourceManager = *result.SourceManager;
 
-        if (const clang::NamedDecl* const decl = Result.Nodes.getNodeAs<clang::NamedDecl>("decl"))
+        if (const clang::NamedDecl* const decl = result.Nodes.getNodeAs<clang::NamedDecl>("decl"))
         {
             Validate(decl, sourceManager);
         }
-        else if (const clang::TemplateDecl* const templateDecl = Result.Nodes.getNodeAs<clang::TemplateDecl>("template"))
+        else if (const clang::TemplateDecl* const templateDecl = result.Nodes.getNodeAs<clang::TemplateDecl>("template"))
         {
             for (const clang::NamedDecl* const templateParameter : *templateDecl->getTemplateParameters())
             {
@@ -224,15 +224,15 @@ private:
 class UnderscoreUpperCaseIdentifierCheck final : public clang::tidy::ClangTidyCheck
 {
 public:
-    UnderscoreUpperCaseIdentifierCheck(llvm::StringRef Name, clang::tidy::ClangTidyContext* Ctx, Report& report)
-        : ClangTidyCheck(Name, Ctx)
+    UnderscoreUpperCaseIdentifierCheck(llvm::StringRef name, clang::tidy::ClangTidyContext* ctx, Report& report)
+        : ClangTidyCheck(name, ctx)
         , m_Report(report)
     {
     }
 
-    void registerMatchers(clang::ast_matchers::MatchFinder* Finder) override
+    void registerMatchers(clang::ast_matchers::MatchFinder* finder) override
     {
-        Finder->addMatcher(                                                                                     // register one matcher on the finder
+        finder->addMatcher(                                                                                     // register one matcher on the finder
             clang::ast_matchers::varDecl(                                                                       // every variable declaration (globals, locals, statics, members, parameters)
                 clang::ast_matchers::unless(clang::ast_matchers::parmVarDecl()),
                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated variables (range-for __range/__begin, lambda captures)
@@ -246,7 +246,7 @@ public:
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);
 
-        Finder->addMatcher(                                                                                     // register one matcher on the finder
+        finder->addMatcher(                                                                                     // register one matcher on the finder
             clang::ast_matchers::parmVarDecl(                                                                   // every variable declaration (globals, locals, statics, members, parameters)
                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated variables (range-for __range/__begin, lambda captures)
                 clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip variables that are themselves instantiations (variable template specializations)
@@ -259,7 +259,7 @@ public:
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);
 
-        Finder->addMatcher(                                                                                     // register one matcher on the finder
+        finder->addMatcher(                                                                                     // register one matcher on the finder
             clang::ast_matchers::fieldDecl(                                                                     // every non-static data member (incl. bit-fields)
                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated fields (lambda capture fields, anonymous struct/union members)
                 clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
@@ -270,7 +270,7 @@ public:
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);                                                                                              // this check receives the matches in check()
 
-        Finder->addMatcher(
+        finder->addMatcher(
             clang::ast_matchers::classTemplateDecl(
                 clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
                     clang::ast_matchers::anyOf(                                                                 // ...any one of:
@@ -280,7 +280,7 @@ public:
                 .bind("template"),                                                                              // templates as "template", for their template parameters
             this);
 
-        Finder->addMatcher(
+        finder->addMatcher(
             clang::ast_matchers::functionTemplateDecl(
                 clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip fields nested inside any declaration that is...
                     clang::ast_matchers::anyOf(                                                                 // ...any one of:
@@ -290,7 +290,7 @@ public:
                 .bind("template"),                                                                              // templates as "template", for their template parameters
             this);
 
-        Finder->addMatcher(
+        finder->addMatcher(
             clang::ast_matchers::cxxRecordDecl(
                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated
                 clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip classes that are instantiations
@@ -302,7 +302,7 @@ public:
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);
 
-        Finder->addMatcher(
+        finder->addMatcher(
             clang::ast_matchers::functionDecl(
                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated
                 clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip classes that are instantiations
@@ -314,7 +314,7 @@ public:
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);
 
-        Finder->addMatcher(
+        finder->addMatcher(
             clang::ast_matchers::bindingDecl(                                                                   // every structured binding name
                 clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip bindings nested inside any declaration that is...
                     clang::ast_matchers::anyOf(                                                                 // ...any one of:
@@ -340,15 +340,15 @@ public:
         }
     }
 
-    void check(const clang::ast_matchers::MatchFinder::MatchResult& Result) override
+    void check(const clang::ast_matchers::MatchFinder::MatchResult& result) override
     {
-        const clang::SourceManager& sourceManager = *Result.SourceManager;
+        const clang::SourceManager& sourceManager = *result.SourceManager;
 
-        if (const clang::NamedDecl* const decl = Result.Nodes.getNodeAs<clang::NamedDecl>("decl"))
+        if (const clang::NamedDecl* const decl = result.Nodes.getNodeAs<clang::NamedDecl>("decl"))
         {
             Validate(decl, sourceManager);
         }
-        else if (const clang::TemplateDecl* const templateDecl = Result.Nodes.getNodeAs<clang::TemplateDecl>("template"))
+        else if (const clang::TemplateDecl* const templateDecl = result.Nodes.getNodeAs<clang::TemplateDecl>("template"))
         {
             for (const clang::NamedDecl* const templateParameter : *templateDecl->getTemplateParameters())
             {
@@ -364,15 +364,15 @@ private:
 class GlobalVariableCheck final : public clang::tidy::ClangTidyCheck
 {
 public:
-    GlobalVariableCheck(llvm::StringRef Name, clang::tidy::ClangTidyContext* Ctx, Report& report)
-        : ClangTidyCheck(Name, Ctx)
+    GlobalVariableCheck(llvm::StringRef name, clang::tidy::ClangTidyContext* ctx, Report& report)
+        : ClangTidyCheck(name, ctx)
         , m_Report(report)
     {
     }
 
-    void registerMatchers(clang::ast_matchers::MatchFinder* Finder) override
+    void registerMatchers(clang::ast_matchers::MatchFinder* finder) override
     {
-        Finder->addMatcher(
+        finder->addMatcher(
             clang::ast_matchers::varDecl(
                 clang::ast_matchers::hasDeclContext(clang::ast_matchers::anyOf(clang::ast_matchers::translationUnitDecl(), clang::ast_matchers::namespaceDecl())),
                 clang::ast_matchers::isDefinition(), // skip 'extern int x;' declarations
@@ -382,7 +382,7 @@ public:
                 .bind("decl"),
             this);
 
-        Finder->addMatcher(
+        finder->addMatcher(
             clang::ast_matchers::cxxRecordDecl(
                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated
                 clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip classes that are instantiations
@@ -394,7 +394,7 @@ public:
                 .bind("decl"),
             this);
 
-        Finder->addMatcher(
+        finder->addMatcher(
             clang::ast_matchers::functionDecl(
                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),                                 // skip compiler-generated
                 clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip classes that are instantiations
@@ -406,7 +406,7 @@ public:
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
             this);
 
-        Finder->addMatcher(
+        finder->addMatcher(
             clang::ast_matchers::bindingDecl(                                                                   // every structured binding name
                 clang::ast_matchers::unless(clang::ast_matchers::hasAncestor(clang::ast_matchers::decl(         // skip bindings nested inside any declaration that is...
                     clang::ast_matchers::anyOf(                                                                 // ...any one of:
@@ -433,11 +433,11 @@ public:
         }
     }
 
-    void check(const clang::ast_matchers::MatchFinder::MatchResult& Result) override
+    void check(const clang::ast_matchers::MatchFinder::MatchResult& result) override
     {
-        const clang::SourceManager& sourceManager = *Result.SourceManager;
+        const clang::SourceManager& sourceManager = *result.SourceManager;
 
-        if (const clang::NamedDecl* const decl = Result.Nodes.getNodeAs<clang::NamedDecl>("decl"))
+        if (const clang::NamedDecl* const decl = result.Nodes.getNodeAs<clang::NamedDecl>("decl"))
         {
             Validate(decl, sourceManager);
         }
@@ -450,22 +450,22 @@ private:
 class PedanticModule final : public clang::tidy::ClangTidyModule
 {
 public:
-    PedanticModule(Report& report)
+    explicit PedanticModule(Report& report)
         : m_Report(report)
     {
     }
 
     template <class TCheck>
-    void registerCheckFactory(llvm::StringRef checkName, clang::tidy::ClangTidyCheckFactories& factory)
+    void RegisterCheckFactory(llvm::StringRef checkName, clang::tidy::ClangTidyCheckFactories& factory)
     {
-        factory.registerCheckFactory(checkName, [&report = m_Report](llvm::StringRef Name, clang::tidy::ClangTidyContext* Context) { return std::make_unique<TCheck>(Name, Context, report); });
+        factory.registerCheckFactory(checkName, [&report = m_Report](llvm::StringRef name, clang::tidy::ClangTidyContext* context) { return std::make_unique<TCheck>(name, context, report); });
     }
 
     void addCheckFactories(clang::tidy::ClangTidyCheckFactories& factory) override
     {
-        registerCheckFactory<GlobalVariableCheck>("cppward-pedantic-global-naming", factory);
-        registerCheckFactory<UnderscoreUpperCaseIdentifierCheck>("cppward-pedantic-underscore-uppercase-naming", factory);
-        registerCheckFactory<DoubleUnderscoreIdentifierCheck>("cppward-pedantic-identifier-naming", factory);
+        RegisterCheckFactory<GlobalVariableCheck>("cppward-pedantic-global-naming", factory);
+        RegisterCheckFactory<UnderscoreUpperCaseIdentifierCheck>("cppward-pedantic-underscore-uppercase-naming", factory);
+        RegisterCheckFactory<DoubleUnderscoreIdentifierCheck>("cppward-pedantic-identifier-naming", factory);
     }
 
 private:
@@ -475,68 +475,76 @@ private:
 } // namespace CppWard
 
 // Declared simply to silence wearnings/errors from clang about any unknown parameters;
-static llvm::cl::opt<bool> Verbose("verbose", llvm::cl::desc("Print the arguments passed to clang-tidy"), llvm::cl::init(false));
-static llvm::cl::opt<std::string> Report("report", llvm::cl::desc("Outputs a json report to the given path"), llvm::cl::init(std::string{}));
+static llvm::cl::opt<bool> g_VerboseOpt("verbose", llvm::cl::desc("Print the arguments passed to clang-tidy"), llvm::cl::init(false)); // NOLINT(cert-err58-cpp)
+static llvm::cl::opt<std::string> g_ReportOpt("report", llvm::cl::desc("Outputs a json report to the given path"), llvm::cl::init(std::string{})); // NOLINT(cert-err58-cpp)
 
 int main(int argc, const char** argv)
 {
-    // First, and only once: on Windows it replaces argc/argv with the UTF-8 process command line,
-    // so arguments are added after it. The vendored driver (clang/tidymain.cpp) does not construct it.
-    const llvm::InitLLVM initLlvm(argc, argv);
-
-    constexpr const char* CHECKS_ARGUMENT = "--checks=cppward-*";
-
-    std::vector<const char*> args(argv, argv + argc);
-
-    // Options end at "--"; what follows goes to the compiler. -checks may occur only once, so the
-    // cppward checks are added only when the caller did not choose checks.
-    const std::vector<const char*>::const_iterator firstOption = args.empty() ? args.cend() : args.cbegin() + 1;
-    const std::vector<const char*>::const_iterator optionsEnd = std::find_if(firstOption, args.cend(), [](const char* val) { return std::string_view{ val } == "--"; });
-    const bool hasChecks = std::any_of(firstOption, optionsEnd, [](const char* val) { const std::string_view arg{ val }; return arg.starts_with("-checks") || arg.starts_with("--checks"); });
-
-    if (!hasChecks)
+    try
     {
-        // Straight after the program name, so it stays before "--".
-        args.insert(firstOption, CHECKS_ARGUMENT);
-    }
+        // First, and only once: on Windows it replaces argc/argv with the UTF-8 process command line,
+        // so arguments are added after it. The vendored driver (clang/tidymain.cpp) does not construct it.
+        const llvm::InitLLVM initLlvm(argc, argv);
 
-    const bool verbose = std::any_of(args.begin(), args.end(), [](const char* val) { return strcmp(val, "--verbose") == 0 || strcmp(val, "-verbose") == 0; });
-    if (verbose)
+        constexpr const char* checksArgument = "--checks=cppward-*";
+
+        std::vector<const char*> args(argv, argv + argc);
+
+        // Options end at "--"; what follows goes to the compiler. -checks may occur only once, so the
+        // cppward checks are added only when the caller did not choose checks.
+        const std::vector<const char*>::const_iterator firstOption = args.empty() ? args.cend() : args.cbegin() + 1;
+        const std::vector<const char*>::const_iterator optionsEnd = std::find_if(firstOption, args.cend(), [](const char* val) { return std::string_view{ val } == "--"; });
+        const bool hasChecks = std::any_of(firstOption, optionsEnd, [](const char* val) { const std::string_view arg{ val }; return arg.starts_with("-checks") || arg.starts_with("--checks"); });
+
+        if (!hasChecks)
+        {
+            // Straight after the program name, so it stays before "--".
+            args.insert(firstOption, checksArgument);
+        }
+
+        const bool verbose = std::any_of(args.begin(), args.end(), [](const char* val) { return strcmp(val, "--verbose") == 0 || strcmp(val, "-verbose") == 0; });
+        if (verbose)
+        {
+            for (std::size_t i = 0; i < args.size(); ++i)
+            {
+                llvm::errs() << i << ": [" << args[i] << "]" << CppWard::Endl;
+            }
+        }
+
+        CppWard::Report report; // NOLINT(misc-const-correctness): bound to the registry's Report& member
+
+        const CppWard::ClangTidyModuleRegistry<CppWard::PedanticModule, CppWard::Report&> cppwardPedantic("cppward-pedantic", "Pedantic checks.", report);
+
+        const int returnVal = CppWard::TidyMain(static_cast<int>(args.size()), args.data());
+
+        if (!g_ReportOpt.empty())
+        {
+            const std::filesystem::path path{ std::filesystem::weakly_canonical(g_ReportOpt.getValue()) };
+
+            std::filesystem::create_directories(path.parent_path());
+
+            std::ofstream file(path, std::ios::out);
+            if (file.is_open())
+            {
+                nlohmann::json json;
+
+                const std::chrono::zoned_time now = std::chrono::zoned_time{ std::chrono::current_zone(), std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()) };
+                json["date"] = std::format("{:%Y/%m/%d %H:%M:%S}", now);
+                json["total_issues"] = report.GetNumErrors();
+
+                file << json.dump(4) << std::endl; // NOLINT(performance-avoid-endl)
+            }
+            else
+            {
+                llvm::errs() << "Could not open \"" << path.string() << "\" for writing." << CppWard::Endl;
+            }
+        }
+
+        return returnVal;
+    }
+    catch (const std::exception& ex)
     {
-        for (std::size_t i = 0; i < args.size(); ++i)
-        {
-            llvm::errs() << i << ": [" << args[i] << "]" << CppWard::Endl;
-        }
+        llvm::errs() << ex.what() << CppWard::Endl;
+        return -1;
     }
-
-    CppWard::Report report;
-
-    CppWard::ClangTidyModuleRegistry<CppWard::PedanticModule, CppWard::Report&> cppwardPedantic("cppward-pedantic", "Pedantic checks.", report);
-
-    const int returnVal = CppWard::TidyMain(static_cast<int>(args.size()), args.data());
-
-    if (!Report.empty())
-    {
-        const std::filesystem::path path{ std::filesystem::weakly_canonical(Report.getValue()) };
-
-        std::filesystem::create_directories(path.parent_path());
-
-        std::ofstream file(path, std::ios::out);
-        if (file.is_open())
-        {
-            nlohmann::json json;
-
-            const std::chrono::zoned_time now = std::chrono::zoned_time{ std::chrono::current_zone(), std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()) };
-            json["date"] = std::format("{:%Y/%m/%d %H:%M:%S}", now);
-            json["total_issues"] = report.GetNumErrors();
-
-            file << json.dump(4) << std::endl;
-        }
-        else
-        {
-            llvm::errs() << "Could not open \"" << path.string() << "\" for writing." << CppWard::Endl;
-        }
-    }
-
-    return returnVal;
 }

@@ -101,6 +101,7 @@ endforeach()
 # ---------------------------------------------------------------------------------------------
 message(STATUS "lint: excluding test files")
 list(FILTER CPP_FILES EXCLUDE REGEX "^${ROOT}/src/tests/")
+list(FILTER TIDY_FILES EXCLUDE REGEX "^${ROOT}/src/tests/")
 
 # ---------------------------------------------------------------------------------------------
 # text
@@ -237,16 +238,39 @@ if("tidy" IN_LIST STEPS AND TIDY_FILES)
     find_llvm_tool(CLANG_TIDY clang-tidy)
 
     # Makefile and Ninja builds write a compilation database (CMAKE_EXPORT_COMPILE_COMMANDS);
-    # the Visual Studio generator does not, so fall back to the flags CMakeLists.txt uses.
+    # the Visual Studio generator does not, so fall back to the include directories and
+    # definitions CMakeLists.txt writes to lint-flags.cmake. Without them the LLVM and Clang
+    # headers are not found and every finding after the first error is noise.
     if(EXISTS "${BUILD_DIR}/compile_commands.json")
         message(STATUS "lint: clang-tidy (using ${BUILD_DIR}/compile_commands.json)")
         set(tidyArgs -p "${BUILD_DIR}")
+    elseif(EXISTS "${BUILD_DIR}/lint-flags.cmake")
+        message(STATUS "lint: clang-tidy (using ${BUILD_DIR}/lint-flags.cmake)")
+        include("${BUILD_DIR}/lint-flags.cmake")
+        set(tidyArgs -- -std=c++23 "-I${ROOT}/include" "-I${ROOT}/src")
+        list(REMOVE_DUPLICATES LINT_INCLUDE_DIRS)
+        list(REMOVE_DUPLICATES LINT_DEFINITIONS)
+        list(REMOVE_ITEM LINT_INCLUDE_DIRS "")
+        list(REMOVE_ITEM LINT_DEFINITIONS "")
+        foreach(dir IN LISTS LINT_INCLUDE_DIRS)
+            # Project directories are already -I; everything else is third-party.
+            cmake_path(ABSOLUTE_PATH dir NORMALIZE OUTPUT_VARIABLE normalDir)
+            cmake_path(ABSOLUTE_PATH ROOT NORMALIZE OUTPUT_VARIABLE normalRoot)
+            if(NOT normalDir STREQUAL "${normalRoot}/src" AND NOT normalDir STREQUAL "${normalRoot}/include")
+                list(APPEND tidyArgs "-isystem${dir}")
+            endif()
+        endforeach()
+        foreach(definition IN LISTS LINT_DEFINITIONS)
+            list(APPEND tidyArgs "-D${definition}")
+        endforeach()
     else()
-        message(STATUS "lint: clang-tidy (no compilation database, using default flags)")
-        set(tidyArgs -- -std=c++23 "-I${ROOT}/include" "-I${ROOT}/src/lib")
+        message(STATUS "lint: clang-tidy (no compilation database, using default flags; configure the build first)")
+        set(tidyArgs -- -std=c++23 "-I${ROOT}/include" "-I${ROOT}/src")
     endif()
 
     foreach(file IN LISTS TIDY_FILES)
+        #Enable for diagnostics
+        #message("${CLANG_TIDY} --quiet ${file} ${tidyArgs}")
         execute_process(
             COMMAND "${CLANG_TIDY}" --quiet "${file}" ${tidyArgs}
             WORKING_DIRECTORY "${ROOT}"

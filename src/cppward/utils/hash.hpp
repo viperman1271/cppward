@@ -303,7 +303,7 @@ template <typename Byte>
  */
 struct RapidHasher
 {
-    using is_transparent = void; // name required by the standard library
+    using is_transparent = void; // NOLINT(readability-identifier-naming): name required by the standard library
 
     [[nodiscard]] constexpr size_t operator()(std::string_view text) const noexcept { return static_cast<size_t>(RapidHash(text)); }
 };

@@ -14,10 +14,10 @@ class ClangTidyModuleRegistry final
 {
 public:
     template <typename U>
-    ClangTidyModuleRegistry(llvm::StringRef Name, llvm::StringRef Desc, U&& Arg)
-        : m_Arg(std::forward<U>(Arg))
+    ClangTidyModuleRegistry(llvm::StringRef name, llvm::StringRef desc, U&& arg)
+        : m_Arg(std::forward<U>(arg))
         , m_Factory(std::bind(&ClangTidyModuleRegistry<ModuleT, ArgT>::Factory, this)) // [this]() -> std::unique_ptr<clang::tidy::ClangTidyModule> { return std::make_unique<ModuleT>(m_Arg); })
-        , m_Entry(Name, Desc, m_Factory)
+        , m_Entry(name, desc, m_Factory)
         , m_Node(m_Entry)
     {
         clang::tidy::ClangTidyModuleRegistry::add_node(&m_Node);

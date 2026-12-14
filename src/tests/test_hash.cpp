@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 #include <catch2/catch_test_macros.hpp>
-#include <utils/hash.hpp>
+#include <cppward/utils/hash.hpp>
 
 #include <array>
 #include <cstddef>
