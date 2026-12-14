@@ -97,6 +97,12 @@ foreach(relPath IN LISTS fileList)
 endforeach()
 
 # ---------------------------------------------------------------------------------------------
+# exclude all test files from CPP_FILES (not subject to linting)
+# ---------------------------------------------------------------------------------------------
+message(STATUS "lint: excluding test files")
+list(FILTER CPP_FILES EXCLUDE REGEX "^${ROOT}/src/tests/")
+
+# ---------------------------------------------------------------------------------------------
 # text
 # ---------------------------------------------------------------------------------------------
 if("text" IN_LIST STEPS)
