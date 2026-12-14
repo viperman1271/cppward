@@ -22,25 +22,26 @@
 //    (cppward's main) now owns InitLLVM.
 //  - Renamed clangTidyMain to the file-local tidyMainImpl (still in
 //    clang::tidy), so it cannot clash with the clangTidyMain library.
-//  - Include "clang/tidymain.hpp" instead of "ClangTidyMain.h", and the
+//  - Include "clang/tidymain.hpp" instead of "ClangTidyMain.h>, and the
 //    installed clang-tidy/ headers instead of relative "../" paths.
 //  - Added CppWard::TidyMain at the end, which forwards to tidyMainImpl.
 //
 //===----------------------------------------------------------------------===//
 
-#include "clang/tidymain.hpp"
-#include "clang-tidy/ClangTidy.h"
-#include "clang-tidy/ClangTidyForceLinker.h" // IWYU pragma: keep
-#include "clang-tidy/GlobList.h"
-#include "clang/Tooling/CommonOptionsParser.h"
-#include "llvm/ADT/StringSet.h"
-#include "llvm/Support/CommandLine.h"
-#include "llvm/Support/PluginLoader.h" // IWYU pragma: keep
-#include "llvm/Support/Process.h"
-#include "llvm/Support/Signals.h"
-#include "llvm/Support/TargetSelect.h"
-#include "llvm/Support/WithColor.h"
-#include "llvm/TargetParser/Host.h"
+#include <cppward/clang/tidymain.hpp>
+
+#include <clang-tidy/ClangTidy.h>
+#include <clang-tidy/ClangTidyForceLinker.h> // IWYU pragma: keep
+#include <clang-tidy/GlobList.h>
+#include <clang/Tooling/CommonOptionsParser.h>
+#include <llvm/ADT/StringSet.h>
+#include <llvm/Support/CommandLine.h>
+#include <llvm/Support/PluginLoader.h> // IWYU pragma: keep
+#include <llvm/Support/Process.h>
+#include <llvm/Support/Signals.h>
+#include <llvm/Support/TargetSelect.h>
+#include <llvm/Support/WithColor.h>
+#include <llvm/TargetParser/Host.h>
 #include <optional>
 
 using namespace clang::tooling;
@@ -635,8 +636,8 @@ static int tidyMainImpl(int argc, const char **argv) {
   argv = Args.data();
 
   // Enable help for -load option, if plugins are enabled.
-  if (cl::Option *LoadOpt = cl::getRegisteredOptions().lookup("load"))
-    LoadOpt->addCategory(ClangTidyCategory);
+  if (cl::Option *LoadOptLocal = cl::getRegisteredOptions().lookup("load"))
+    LoadOptLocal->addCategory(ClangTidyCategory);
 
   llvm::Expected<CommonOptionsParser> OptionsParser =
       CommonOptionsParser::create(argc, argv, ClangTidyCategory,

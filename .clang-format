@@ -94,7 +94,7 @@ IncludeCategories:
   - Regex: '^<(cppward|checks|lib)/'
     Priority: 2
   # 3. LLVM and clang headers.
-  - Regex: '^<(clang|clang-c|llvm|llvm-c)/'
+  - Regex: '^<(clang|clang-c|clang-tidy|llvm|llvm-c)/'
     Priority: 3
   # 6. Platform headers.
   - Regex: '^<(windows|winsock2|ws2tcpip|unistd|fcntl|dlfcn|pthread|sys/.*)\.h>$'
@@ -105,4 +105,8 @@ IncludeCategories:
   # 4. Other third-party headers.
   - Regex: '.*'
     Priority: 4
+
+# 4.2: trailing comments keep their hand-set column.
+AlignTrailingComments:
+  Kind: Leave
 ...

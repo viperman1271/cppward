@@ -2,7 +2,7 @@
 // This code is licensed under the MIT License (MIT).
 // SPDX-License-Identifier: MIT
 
-#include <reporting/report.hpp>
+#include <cppward/reporting/report.hpp>
 
 namespace CppWard
 {
@@ -16,4 +16,4 @@ void Report::IncrementErrors()
     ++m_NumErrors;
 }
 
-}
+} // namespace CppWard

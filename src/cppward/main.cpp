@@ -2,16 +2,17 @@
 // This code is licensed under the MIT License (MIT).
 // SPDX-License-Identifier: MIT
 
-#include <clang/clangtidymoduleregistry.hpp>
-#include <clang/tidymain.hpp>
-#include <reporting/report.hpp>
+#include <cppward/clang/clangtidymoduleregistry.hpp>
+#include <cppward/clang/tidymain.hpp>
+#include <cppward/reporting/report.hpp>
 
-#include <clang/ASTMatchers/ASTMatchers.h>
-#include <clang-tidy/ClangTidyModule.h>
 #include <clang-tidy/ClangTidyCheck.h>
+#include <clang-tidy/ClangTidyModule.h>
+#include <clang/ASTMatchers/ASTMatchers.h>
 #include <llvm/ADT/StringExtras.h>
 #include <llvm/Support/CommandLine.h>
 #include <llvm/Support/InitLLVM.h>
+
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -19,12 +20,11 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <iostream>
 #include <limits>
 #include <sstream>
 #include <string_view>
 #include <vector>
-
-#include <iostream>
 
 namespace CppWard
 {
@@ -118,7 +118,7 @@ public:
                         clang::ast_matchers::varDecl(clang::ast_matchers::isTemplateInstantiation()))))),       // an instantiated variable template; so each template is reported once, from its definition
                 clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
-            this); 
+            this);
 
         Finder->addMatcher(                                                                                     // register one matcher on the finder
             clang::ast_matchers::fieldDecl(                                                                     // every non-static data member (incl. bit-fields)
@@ -257,7 +257,7 @@ public:
                         clang::ast_matchers::varDecl(clang::ast_matchers::isTemplateInstantiation()))))),       // an instantiated variable template; so each template is reported once, from its definition
                 clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
                 .bind("decl"),                                                                                  // every matcher binds one node; plain declarations as "decl"
-            this); 
+            this);
 
         Finder->addMatcher(                                                                                     // register one matcher on the finder
             clang::ast_matchers::fieldDecl(                                                                     // every non-static data member (incl. bit-fields)
@@ -377,8 +377,8 @@ public:
                 clang::ast_matchers::hasDeclContext(clang::ast_matchers::anyOf(clang::ast_matchers::translationUnitDecl(), clang::ast_matchers::namespaceDecl())),
                 clang::ast_matchers::isDefinition(), // skip 'extern int x;' declarations
                 clang::ast_matchers::unless(clang::ast_matchers::isImplicit()),
-                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()), // skip variable template instantiations; the template is reported once
-                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader())) // skip system headers (incl. the STL)
+                clang::ast_matchers::unless(clang::ast_matchers::isTemplateInstantiation()),                    // skip variable template instantiations; the template is reported once
+                clang::ast_matchers::unless(clang::ast_matchers::isExpansionInSystemHeader()))                  // skip system headers (incl. the STL)
                 .bind("decl"),
             this);
 
@@ -447,7 +447,7 @@ private:
     Report& m_Report;
 };
 
-class PedanticModule final : public clang::tidy::ClangTidyModule 
+class PedanticModule final : public clang::tidy::ClangTidyModule
 {
 public:
     PedanticModule(Report& report)
@@ -455,14 +455,10 @@ public:
     {
     }
 
-    template<class TCheck>
+    template <class TCheck>
     void registerCheckFactory(llvm::StringRef checkName, clang::tidy::ClangTidyCheckFactories& factory)
     {
-        factory.registerCheckFactory(checkName,
-                                    [&report = m_Report](llvm::StringRef Name, clang::tidy::ClangTidyContext* Context) 
-                                    {
-                                         return std::make_unique<TCheck>(Name, Context, report);
-                                    });
+        factory.registerCheckFactory(checkName, [&report = m_Report](llvm::StringRef Name, clang::tidy::ClangTidyContext* Context) { return std::make_unique<TCheck>(Name, Context, report); });
     }
 
     void addCheckFactories(clang::tidy::ClangTidyCheckFactories& factory) override
@@ -505,7 +501,6 @@ int main(int argc, const char** argv)
     }
 
     const bool verbose = std::any_of(args.begin(), args.end(), [](const char* val) { return strcmp(val, "--verbose") == 0 || strcmp(val, "-verbose") == 0; });
-
     if (verbose)
     {
         for (std::size_t i = 0; i < args.size(); ++i)

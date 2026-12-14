@@ -13,7 +13,7 @@ template <typename ModuleT, typename ArgT>
 class ClangTidyModuleRegistry final
 {
 public:
-    template<typename U>
+    template <typename U>
     ClangTidyModuleRegistry(llvm::StringRef Name, llvm::StringRef Desc, U&& Arg)
         : m_Arg(std::forward<U>(Arg))
         , m_Factory(std::bind(&ClangTidyModuleRegistry<ModuleT, ArgT>::Factory, this)) // [this]() -> std::unique_ptr<clang::tidy::ClangTidyModule> { return std::make_unique<ModuleT>(m_Arg); })
@@ -45,7 +45,4 @@ private:
     clang::tidy::ClangTidyModuleRegistry::node m_Node;
 };
 
-}
-
-
-// static ClangTidyModuleRegistry<CppWard::PedanticModule, int> X("cppward-pedantic", "Pedantic checks.", 42);
+} // namespace CppWard

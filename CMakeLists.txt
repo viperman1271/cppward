@@ -66,7 +66,7 @@ add_executable(cppward
 )
 
 target_include_directories(cppward SYSTEM PRIVATE ${LLVM_INCLUDE_DIRS} ${CLANG_INCLUDE_DIRS})
-target_include_directories(cppward PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/cppward)
+target_include_directories(cppward PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 separate_arguments(CPPWARD_LLVM_DEFINITIONS NATIVE_COMMAND "${LLVM_DEFINITIONS}")
 target_compile_definitions(cppward PRIVATE ${CPPWARD_LLVM_DEFINITIONS})
 

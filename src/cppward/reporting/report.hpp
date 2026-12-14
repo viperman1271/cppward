@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include <utils/hash.hpp>
+#include <cppward/utils/hash.hpp>
 
 #include <atomic>
 #include <unordered_set>
@@ -54,7 +54,7 @@ public:
 
     void AddIncident(std::uint32_t location, IncidentType type)
     {
-        m_RecordedChecks.emplace(location, type );
+        m_RecordedChecks.emplace(location, type);
     }
 
     [[nodiscard]] bool Exists(std::uint32_t location, IncidentType type) const
@@ -67,4 +67,4 @@ private:
 
     std::unordered_set<IncidentInfo, IncidentInfo::Hasher> m_RecordedChecks;
 };
-}
+} // namespace CppWard
