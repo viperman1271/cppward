@@ -48,10 +48,14 @@ function(report file lineNumber message)
     set(FAILURES ${count} PARENT_SCOPE)
 endfunction()
 
-function(find_llvm_tool outVar name)
+function(find_llvm_tool outVar name error)
     find_program(tool NAMES ${name} NO_CACHE)
     if(NOT tool)
-        message(FATAL_ERROR "${name} was not found on PATH. Install LLVM ${MIN_LLVM_VERSION} or newer.")
+        if(error)
+            message(FATAL_ERROR "${name} was not found on PATH. Install LLVM ${MIN_LLVM_VERSION} or newer.")
+        else()
+            return()
+        endif()
     endif()
 
     execute_process(COMMAND "${tool}" --version OUTPUT_VARIABLE versionText)
@@ -214,7 +218,11 @@ endif()
 # format
 # ---------------------------------------------------------------------------------------------
 if("format" IN_LIST STEPS AND CPP_FILES)
-    find_llvm_tool(CLANG_FORMAT clang-format)
+    find_llvm_tool(CLANG_FORMAT clang-format-21 false)
+    if(NOT CLANG_FORMAT)
+        find_llvm_tool(CLANG_FORMAT clang-format true)
+    endif()
+
     if(FIX)
         message(STATUS "lint: clang-format (fixing)")
         execute_process(COMMAND "${CLANG_FORMAT}" -i ${CPP_FILES} WORKING_DIRECTORY "${ROOT}")
@@ -235,7 +243,11 @@ endif()
 # tidy
 # ---------------------------------------------------------------------------------------------
 if("tidy" IN_LIST STEPS AND TIDY_FILES)
-    find_llvm_tool(CLANG_TIDY clang-tidy)
+    find_llvm_tool(CLANG_TIDY clang-tidy-21 false)
+    if(NOT CLANG_TIDY)
+        find_llvm_tool(CLANG_TIDY clang-tidy true)
+    endif()
+    
 
     # Makefile and Ninja builds write a compilation database (CMAKE_EXPORT_COMPILE_COMMANDS);
     # the Visual Studio generator does not, so fall back to the include directories and
