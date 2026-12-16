@@ -5,6 +5,9 @@
 #   CI       one result for branch protection to require
 #   deploy   master pushes update the 'latest' prerelease; X.Y.Z tags create a draft Release
 #
+# LLVM comes from its official release archives, not from vcpkg, which would build it from source:
+# that takes longer than the runners allow. See docs/adr/0006-prebuilt-llvm-in-ci.md.
+#
 # Tests are not run yet because there are none; add a ctest job between build and CI when
 # the first test lands.
 name: CI
@@ -39,9 +42,11 @@ jobs:
         include:
           - name: Linux
             os: ubuntu-24.04
+            triplet: x64-linux
             cxx: clang++-20
           - name: Windows
             os: windows-2025
+            triplet: x64-windows-static
             cxx: ""
 
     steps:
@@ -75,15 +80,24 @@ jobs:
         with:
           cache-token: ${{ secrets.VCPKG_CACHE_APIKEY }}
 
+      - name: Download the LLVM libraries
+        uses: ./.github/actions/download-llvm-libraries
+
       - name: Configure
         shell: pwsh
         env:
           CXX_COMPILER: ${{ matrix.cxx }}
+          TRIPLET: ${{ matrix.triplet }}
         run: |
           $arguments = @(
               "-S", ".", "-B", "build",
               "-DCMAKE_BUILD_TYPE=Release",
-              "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+              "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake",
+              "-DVCPKG_TARGET_TRIPLET=$env:TRIPLET",
+              "-DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON",
+              "-DVCPKG_MANIFEST_FEATURES=llvm-archive",
+              "-DLLVM_DIR=$env:LLVM_ARCHIVE_DIR/lib/cmake/llvm",
+              "-DClang_DIR=$env:LLVM_ARCHIVE_DIR/lib/cmake/clang"
           )
           if ($env:CXX_COMPILER) { $arguments += "-DCMAKE_CXX_COMPILER=$env:CXX_COMPILER" }
           cmake @arguments
@@ -102,14 +116,17 @@ jobs:
         include:
           - name: Windows MSVC
             os: windows-2025
+            triplet: x64-windows-static
             cxx: ""
             asset: cppward-windows-x64.zip
           - name: Linux GCC
             os: ubuntu-24.04
+            triplet: x64-linux
             cxx: g++-14
             asset: ""
           - name: Linux Clang
             os: ubuntu-24.04
+            triplet: x64-linux
             cxx: clang++-20
             asset: cppward-linux-x64.tar.gz
 
@@ -130,16 +147,25 @@ jobs:
         with:
           cache-token: ${{ secrets.VCPKG_CACHE_APIKEY }}
 
+      - name: Download the LLVM libraries
+        uses: ./.github/actions/download-llvm-libraries
+
       # Default generator on each platform: Visual Studio on Windows, Unix Makefiles on Linux.
       - name: Configure
         shell: pwsh
         env:
           CXX_COMPILER: ${{ matrix.cxx }}
+          TRIPLET: ${{ matrix.triplet }}
         run: |
           $arguments = @(
               "-S", ".", "-B", "build",
               "-DCMAKE_BUILD_TYPE=Release",
-              "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+              "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake",
+              "-DVCPKG_TARGET_TRIPLET=$env:TRIPLET",
+              "-DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON",
+              "-DVCPKG_MANIFEST_FEATURES=llvm-archive",
+              "-DLLVM_DIR=$env:LLVM_ARCHIVE_DIR/lib/cmake/llvm",
+              "-DClang_DIR=$env:LLVM_ARCHIVE_DIR/lib/cmake/clang"
           )
           if ($env:CXX_COMPILER) { $arguments += "-DCMAKE_CXX_COMPILER=$env:CXX_COMPILER" }
           cmake @arguments

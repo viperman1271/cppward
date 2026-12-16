@@ -12,7 +12,8 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin)
 
-# LLVM and Clang (with clang-tidy) come from the vcpkg llvm port; ClangConfig finds LLVM itself
+# LLVM and Clang (with clang-tidy) come from the vcpkg llvm port, or in CI from an official LLVM release
+# archive (docs/adr/0006-prebuilt-llvm-in-ci.md); ClangConfig finds LLVM itself
 # On Windows LLVM links the DIA SDK, which LLVMConfig only finds from a developer prompt (VSINSTALLDIR),
 # so point it at the Visual Studio installation the compiler comes from
 if(MSVC AND NOT DEFINED MSVC_DIA_SDK_DIR AND NOT DEFINED ENV{VSINSTALLDIR})
@@ -29,6 +30,9 @@ if(MSVC AND NOT DEFINED MSVC_DIA_SDK_DIR AND NOT DEFINED ENV{VSINSTALLDIR})
     endif()
 endif()
 
+# The archives' Findzstd.cmake does not recognise the name vcpkg gives the static zstd library on Windows,
+# so load vcpkg's own zstd targets first
+find_package(zstd CONFIG QUIET)
 find_package(Clang CONFIG REQUIRED)
 find_package(LLVM CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
