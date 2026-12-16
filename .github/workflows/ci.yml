@@ -271,8 +271,7 @@ jobs:
         run: |
           set -euo pipefail
           tar -xzf tests.tar.gz
-          ctest --test-dir build -C Release --output-on-failure --no-tests=error \
-              --exclude-regex 'in pedantic\.cpp$'
+          ctest --test-dir build -C Release --output-on-failure --no-tests=error
 
   # The single check to mark as required in master's branch protection.
   ci:
