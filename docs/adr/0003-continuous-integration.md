@@ -27,7 +27,8 @@ before passed:
    `build/lint-flags.cmake` instead.
 3. **Build**: Release with the default generator of each platform: Windows MSVC, Linux GCC 14
    and Linux Clang 20.
-4. **Test**: not run yet, as there are no tests. A ctest job is added with the first test.
+4. **Test**: ctest on the output of each build, on the same runner image. The test for
+   `pedantic.cpp` is skipped until it passes.
 5. **Deploy**, on pushes only:
    - `master`: the `latest` tag is moved to the commit and the `latest` prerelease's assets are
      replaced, unless `master` has already moved on.
@@ -36,7 +37,7 @@ before passed:
    Assets are the Windows MSVC build (`cppward-windows-x64.zip`) and the Linux Clang build
    (`cppward-linux-x64.tar.gz`), each with `LICENSE` and `README.md`.
 
-A final `CI` job passes only when setup, lint and build passed. It is the one check that
+A final `CI` job passes only when setup, lint, build and test passed. It is the one check that
 `master`'s branch protection requires, so the matrix can change without changing repository
 settings.
 

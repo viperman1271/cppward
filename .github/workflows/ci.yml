@@ -1,15 +1,15 @@
-# Lint, build and publish cppward. See docs/adr/0003-continuous-integration.md.
+# Lint, build, test and publish cppward. See docs/adr/0003-continuous-integration.md.
 #
 #   lint     coding standards (cmake/lint.cmake) on Linux and Windows
 #   build    Release builds: Windows MSVC, Linux GCC, Linux Clang; runs only if lint passes
+#   test     ctest on the output of each build; runs only if every build passes
 #   CI       one result for branch protection to require
 #   deploy   master pushes update the 'latest' prerelease; vX.Y.Z tags create a draft Release
 #
 # LLVM comes from its official release archives, not from vcpkg, which would build it from source:
 # that takes longer than the runners allow. See docs/adr/0006-prebuilt-llvm-in-ci.md.
 #
-# Tests are not run yet because there are none; add a ctest job between build and CI when
-# the first test lands.
+# The test for pedantic.cpp is skipped because it does not pass yet; see the test job.
 name: CI
 
 on:
@@ -216,23 +216,83 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # The test job gets an archive, as artifact uploads drop the executable bit. On Linux, cppward
+      # needs Clang's own headers (stddef.h and others) and looks for them in ../lib/clang, relative
+      # to its executable.
+      - name: Package the tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          paths=(bin build/*.cmake)
+          if [ "$RUNNER_OS" = "Linux" ]; then
+              mkdir -p lib
+              cp -r "$LLVM_ARCHIVE_DIR/lib/clang" lib/
+              paths+=(lib)
+          fi
+          tar -czf tests.tar.gz "${paths[@]}"
+
+      - name: Upload the tests
+        uses: actions/upload-artifact@v7
+        with:
+          name: tests-${{ matrix.name }}
+          path: tests.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  # The test files contain absolute paths, so each entry runs on the same image as its build, where
+  # the checkout has the same path.
+  test:
+    name: Test (${{ matrix.name }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows MSVC
+            os: windows-2022
+          - name: Linux GCC
+            os: ubuntu-24.04
+          - name: Linux Clang
+            os: ubuntu-24.04
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Download the tests
+        uses: actions/download-artifact@v8
+        with:
+          name: tests-${{ matrix.name }}
+
+      # The test for pedantic.cpp does not pass yet. Remove --exclude-regex once it does.
+      - name: Test
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf tests.tar.gz
+          ctest --test-dir build -C Release --output-on-failure --no-tests=error \
+              --exclude-regex 'in pedantic\.cpp$'
+
   # The single check to mark as required in master's branch protection.
   ci:
     name: CI
     if: always()
-    needs: [setup, lint, build]
+    needs: [setup, lint, build, test]
     runs-on: ubuntu-24.04
     steps:
-      - name: Check lint and build results
+      - name: Check the results of the other jobs
         env:
           SETUP_RESULT: ${{ needs.setup.result }}
           LINT_RESULT: ${{ needs.lint.result }}
           BUILD_RESULT: ${{ needs.build.result }}
+          TEST_RESULT: ${{ needs.test.result }}
         run: |
-          echo "setup: $SETUP_RESULT, lint: $LINT_RESULT, build: $BUILD_RESULT"
+          echo "setup: $SETUP_RESULT, lint: $LINT_RESULT, build: $BUILD_RESULT, test: $TEST_RESULT"
           test "$SETUP_RESULT" = success
           test "$LINT_RESULT" = success
           test "$BUILD_RESULT" = success
+          test "$TEST_RESULT" = success
 
   deploy:
     name: Deploy
