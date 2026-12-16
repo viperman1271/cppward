@@ -5,6 +5,9 @@
 #   CI       one result for branch protection to require
 #   deploy   master pushes update the 'latest' prerelease; X.Y.Z tags create a draft Release
 #
+# LLVM comes from its official release archives, not from vcpkg, which would build it from source:
+# that takes longer than the runners allow. See docs/adr/0006-prebuilt-llvm-in-ci.md.
+#
 # Tests are not run yet because there are none; add a ctest job between build and CI when
 # the first test lands.
 name: CI
@@ -39,8 +42,12 @@ jobs:
         include:
           - name: Linux
             os: ubuntu-24.04
+            triplet: x64-linux
+            cxx: clang++-20
           - name: Windows
             os: windows-2025
+            triplet: x64-windows-static
+            cxx: ""
 
     steps:
       - name: Check out
@@ -64,23 +71,37 @@ jobs:
       - name: Install LLVM
         uses: ./.github/actions/install-llvm
 
-      # On Linux, configure with Clang so clang-tidy gets a compilation database
-      # (build/compile_commands.json). The Visual Studio generator on Windows writes none, so
-      # lint.cmake falls back to the flags from CMakeLists.txt there (docs/adr/0002-linting.md).
+      # Configure so clang-tidy sees the LLVM, Clang and vcpkg headers. On Linux, Clang gives a
+      # compilation database (build/compile_commands.json). The Visual Studio generator on
+      # Windows writes none, so lint.cmake reads build/lint-flags.cmake, which configuring
+      # writes from CMakeLists.txt (docs/adr/0002-linting.md).
       - name: Set up vcpkg
-        if: runner.os == 'Linux'
         uses: ./.github/actions/setup-vcpkg
         with:
           cache-token: ${{ secrets.VCPKG_CACHE_APIKEY }}
 
+      - name: Download the LLVM libraries
+        uses: ./.github/actions/download-llvm-libraries
+
       - name: Configure
-        if: runner.os == 'Linux'
         shell: pwsh
-        run: >
-          cmake -S . -B build
-          -DCMAKE_BUILD_TYPE=Release
-          -DCMAKE_CXX_COMPILER=clang++-20
-          "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+        env:
+          CXX_COMPILER: ${{ matrix.cxx }}
+          TRIPLET: ${{ matrix.triplet }}
+        run: |
+          $arguments = @(
+              "-S", ".", "-B", "build",
+              "-DCMAKE_BUILD_TYPE=Release",
+              "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake",
+              "-DVCPKG_TARGET_TRIPLET=$env:TRIPLET",
+              "-DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON",
+              "-DVCPKG_MANIFEST_FEATURES=llvm-archive",
+              "-DLLVM_DIR=$env:LLVM_ARCHIVE_DIR/lib/cmake/llvm",
+              "-DClang_DIR=$env:LLVM_ARCHIVE_DIR/lib/cmake/clang"
+          )
+          if ($env:CXX_COMPILER) { $arguments += "-DCMAKE_CXX_COMPILER=$env:CXX_COMPILER" }
+          cmake @arguments
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Lint
         run: cmake -P cmake/lint.cmake
@@ -94,15 +115,18 @@ jobs:
       matrix:
         include:
           - name: Windows MSVC
-            os: windows-2025
+            os: windows-2022
+            triplet: x64-windows-static
             cxx: ""
             asset: cppward-windows-x64.zip
           - name: Linux GCC
             os: ubuntu-24.04
+            triplet: x64-linux
             cxx: g++-14
             asset: ""
           - name: Linux Clang
             os: ubuntu-24.04
+            triplet: x64-linux
             cxx: clang++-20
             asset: cppward-linux-x64.tar.gz
 
@@ -123,16 +147,25 @@ jobs:
         with:
           cache-token: ${{ secrets.VCPKG_CACHE_APIKEY }}
 
+      - name: Download the LLVM libraries
+        uses: ./.github/actions/download-llvm-libraries
+
       # Default generator on each platform: Visual Studio on Windows, Unix Makefiles on Linux.
       - name: Configure
         shell: pwsh
         env:
           CXX_COMPILER: ${{ matrix.cxx }}
+          TRIPLET: ${{ matrix.triplet }}
         run: |
           $arguments = @(
               "-S", ".", "-B", "build",
               "-DCMAKE_BUILD_TYPE=Release",
-              "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+              "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake",
+              "-DVCPKG_TARGET_TRIPLET=$env:TRIPLET",
+              "-DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON",
+              "-DVCPKG_MANIFEST_FEATURES=llvm-archive",
+              "-DLLVM_DIR=$env:LLVM_ARCHIVE_DIR/lib/cmake/llvm",
+              "-DClang_DIR=$env:LLVM_ARCHIVE_DIR/lib/cmake/clang"
           )
           if ($env:CXX_COMPILER) { $arguments += "-DCMAKE_CXX_COMPILER=$env:CXX_COMPILER" }
           cmake @arguments

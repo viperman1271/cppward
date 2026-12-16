@@ -4,6 +4,27 @@
     "description": "Custom clang-tidy checks that catch C++ safety bugs",
     "builtin-baseline": "2e873fa0a7685804126a8de40866dc8643f5a4aa",
     "dependencies": [
-        "catch2"
-    ]
+        "catch2",
+        "nlohmann-json"
+    ],
+    "default-features": [ "llvm" ],
+    "features": {
+        "llvm": {
+            "description": "Build LLVM and clang-tidy from source (local builds)",
+            "dependencies": [
+                {
+                    "name": "llvm",
+                    "default-features": false,
+                    "features": [ "clang-tools-extra", "target-x86" ]
+                }
+            ]
+        },
+        "llvm-archive": {
+            "description": "Libraries the official LLVM release archives link but do not contain (CI)",
+            "dependencies": [
+                "zlib",
+                "zstd"
+            ]
+        }
+    }
 }

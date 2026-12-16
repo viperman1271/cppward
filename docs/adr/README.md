@@ -11,3 +11,6 @@ Each ADR has these sections: Status, Context, Decision, Consequences.
 | [0001](0001-coding-standards.md) | Coding standards and C++23 | Accepted |
 | [0002](0002-linting.md) | Linting the coding standards | Accepted |
 | [0003](0003-continuous-integration.md) | Continuous integration | Accepted |
+| [0004](0004-plain-enum-in-tests.md) | Plain enum allowed in test inputs | Accepted |
+| [0005](0005-vendored-clang-tidy-driver.md) | Vendored clang-tidy driver | Accepted |
+| [0006](0006-prebuilt-llvm-in-ci.md) | Prebuilt LLVM in CI | Accepted |

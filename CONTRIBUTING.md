@@ -11,6 +11,11 @@ automatically.
 - The human who asks for a commit is its author and is responsible for it.
 - No bots that open, approve or merge pull requests on their own.
 
+## Coding standards
+
+All C++ in this repository follows the [coding standards](docs/CodingStandards.md): naming,
+formatting, language use and the review checklist. Read them before your first change.
+
 ## Workflow
 
 1. Update `master` and create a branch from it. Never commit to `master` directly.

@@ -1,0 +1,57 @@
+# Downloads the official LLVM release archive: the headers, libraries and CMake packages cppward
+# links. The LLVM tools CI runs (clang, clang-tidy, clang-format) come from install-llvm instead.
+# See docs/adr/0006-prebuilt-llvm-in-ci.md.
+name: Download the LLVM libraries
+description: Downloads and unpacks an official LLVM release archive and sets LLVM_ARCHIVE_DIR to it.
+
+# The version must be the one vcpkg's llvm port has at the builtin-baseline of vcpkg.json. The
+# checksums are the sha256 digests GitHub shows for the assets of the release.
+inputs:
+  version:
+    description: LLVM release version.
+    required: false
+    default: "23.1.7"
+  linux-sha256:
+    description: SHA-256 of LLVM-<version>-Linux-X64.tar.zst.
+    required: false
+    default: "bfee2ae6c504a25959214f4af7bfaa7e29b4aaef54f98f59daa3385449c5baf0"
+  windows-sha256:
+    description: SHA-256 of clang+llvm-<version>-x86_64-pc-windows-msvc.tar.zst.
+    required: false
+    default: "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322"
+
+runs:
+  using: composite
+  steps:
+    - name: Download and unpack LLVM
+      shell: bash
+      env:
+        LLVM_VERSION: ${{ inputs.version }}
+        LINUX_SHA256: ${{ inputs.linux-sha256 }}
+        WINDOWS_SHA256: ${{ inputs.windows-sha256 }}
+      run: |
+        set -euo pipefail
+        if [ "$RUNNER_OS" = "Windows" ]; then
+            asset="clang+llvm-$LLVM_VERSION-x86_64-pc-windows-msvc.tar.zst"
+            sha256="$WINDOWS_SHA256"
+            directory="$(cygpath -m "$RUNNER_TEMP")/llvm-archive"
+        else
+            asset="LLVM-$LLVM_VERSION-Linux-X64.tar.zst"
+            sha256="$LINUX_SHA256"
+            directory="$RUNNER_TEMP/llvm-archive"
+        fi
+
+        mkdir -p "$directory"
+        cd "$directory"
+        # "+" in a URL path has to be escaped.
+        curl -fsSL --retry 3 -o llvm.tar.zst \
+            "https://github.com/llvm/llvm-project/releases/download/llvmorg-$LLVM_VERSION/${asset//+/%2B}"
+        echo "$sha256  llvm.tar.zst" | sha256sum --check
+
+        # LLVM compresses with a 1 GiB window, which zstd only accepts with --long=30.
+        zstd -dc --long=30 llvm.tar.zst | tar -x --strip-components=1
+        rm llvm.tar.zst
+
+        test -f lib/cmake/llvm/LLVMConfig.cmake
+        test -f lib/cmake/clang/ClangConfig.cmake
+        echo "LLVM_ARCHIVE_DIR=$directory" >> "$GITHUB_ENV"

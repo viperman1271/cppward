@@ -48,10 +48,14 @@ function(report file lineNumber message)
     set(FAILURES ${count} PARENT_SCOPE)
 endfunction()
 
-function(find_llvm_tool outVar name)
+function(find_llvm_tool outVar name error)
     find_program(tool NAMES ${name} NO_CACHE)
     if(NOT tool)
-        message(FATAL_ERROR "${name} was not found on PATH. Install LLVM ${MIN_LLVM_VERSION} or newer.")
+        if(error)
+            message(FATAL_ERROR "${name} was not found on PATH. Install LLVM ${MIN_LLVM_VERSION} or newer.")
+        else()
+            return()
+        endif()
     endif()
 
     execute_process(COMMAND "${tool}" --version OUTPUT_VARIABLE versionText)
@@ -73,6 +77,13 @@ if(NOT gitResult EQUAL 0)
 endif()
 string(REGEX REPLACE "\r?\n" ";" fileList "${fileList}")
 
+# Third-party code copied into the repository keeps its upstream style and is not linted
+# (docs/adr/0005-vendored-clang-tidy-driver.md).
+set(VENDORED_FILES
+    src/cppward/clang/tidymain.cpp
+)
+list(REMOVE_ITEM fileList ${VENDORED_FILES})
+
 set(ALL_FILES)
 set(CPP_FILES)
 set(TIDY_FILES)
@@ -88,6 +99,13 @@ foreach(relPath IN LISTS fileList)
         list(APPEND TIDY_FILES "${ROOT}/${relPath}")
     endif()
 endforeach()
+
+# ---------------------------------------------------------------------------------------------
+# exclude all test files from CPP_FILES (not subject to linting)
+# ---------------------------------------------------------------------------------------------
+message(STATUS "lint: excluding test files")
+list(FILTER CPP_FILES EXCLUDE REGEX "^${ROOT}/src/tests/")
+list(FILTER TIDY_FILES EXCLUDE REGEX "^${ROOT}/src/tests/")
 
 # ---------------------------------------------------------------------------------------------
 # text
@@ -131,6 +149,13 @@ if("text" IN_LIST STEPS)
 
     foreach(file IN LISTS CPP_FILES)
         file(READ "${file}" content)
+
+        # Test inputs under src/tests may use plain enum on purpose (docs/adr/0004-plain-enum-in-tests.md).
+        file(RELATIVE_PATH relFile "${ROOT}" "${file}")
+        set(isTestInput FALSE)
+        if(relFile MATCHES "^src/tests/")
+            set(isTestInput TRUE)
+        endif()
 
         # 4.8: copyright header, then exactly one blank line.
         if(NOT content MATCHES "${headerRegex}")
@@ -177,7 +202,7 @@ if("text" IN_LIST STEPS)
             string(REGEX REPLACE "//.*$" "" code "${code}")
 
             # 2.4: enum class, never plain enum.
-            if(code MATCHES "(^|[^A-Za-z0-9_])enum[ \t]+" AND NOT code MATCHES "(^|[^A-Za-z0-9_])enum[ \t]+(class|struct)[^A-Za-z0-9_]")
+            if(NOT isTestInput AND code MATCHES "(^|[^A-Za-z0-9_])enum[ \t]+" AND NOT code MATCHES "(^|[^A-Za-z0-9_])enum[ \t]+(class|struct)[^A-Za-z0-9_]")
                 report("${file}" ${lineNumber} "use enum class, not plain enum (section 2.4)")
             endif()
 
@@ -193,7 +218,11 @@ endif()
 # format
 # ---------------------------------------------------------------------------------------------
 if("format" IN_LIST STEPS AND CPP_FILES)
-    find_llvm_tool(CLANG_FORMAT clang-format)
+    find_llvm_tool(CLANG_FORMAT clang-format-21 false)
+    if(NOT CLANG_FORMAT)
+        find_llvm_tool(CLANG_FORMAT clang-format true)
+    endif()
+
     if(FIX)
         message(STATUS "lint: clang-format (fixing)")
         execute_process(COMMAND "${CLANG_FORMAT}" -i ${CPP_FILES} WORKING_DIRECTORY "${ROOT}")
@@ -214,19 +243,46 @@ endif()
 # tidy
 # ---------------------------------------------------------------------------------------------
 if("tidy" IN_LIST STEPS AND TIDY_FILES)
-    find_llvm_tool(CLANG_TIDY clang-tidy)
+    find_llvm_tool(CLANG_TIDY clang-tidy-21 false)
+    if(NOT CLANG_TIDY)
+        find_llvm_tool(CLANG_TIDY clang-tidy true)
+    endif()
+    
 
     # Makefile and Ninja builds write a compilation database (CMAKE_EXPORT_COMPILE_COMMANDS);
-    # the Visual Studio generator does not, so fall back to the flags CMakeLists.txt uses.
+    # the Visual Studio generator does not, so fall back to the include directories and
+    # definitions CMakeLists.txt writes to lint-flags.cmake. Without them the LLVM and Clang
+    # headers are not found and every finding after the first error is noise.
     if(EXISTS "${BUILD_DIR}/compile_commands.json")
         message(STATUS "lint: clang-tidy (using ${BUILD_DIR}/compile_commands.json)")
         set(tidyArgs -p "${BUILD_DIR}")
+    elseif(EXISTS "${BUILD_DIR}/lint-flags.cmake")
+        message(STATUS "lint: clang-tidy (using ${BUILD_DIR}/lint-flags.cmake)")
+        include("${BUILD_DIR}/lint-flags.cmake")
+        set(tidyArgs -- -std=c++23 "-I${ROOT}/include" "-I${ROOT}/src")
+        list(REMOVE_DUPLICATES LINT_INCLUDE_DIRS)
+        list(REMOVE_DUPLICATES LINT_DEFINITIONS)
+        list(REMOVE_ITEM LINT_INCLUDE_DIRS "")
+        list(REMOVE_ITEM LINT_DEFINITIONS "")
+        foreach(dir IN LISTS LINT_INCLUDE_DIRS)
+            # Project directories are already -I; everything else is third-party.
+            cmake_path(ABSOLUTE_PATH dir NORMALIZE OUTPUT_VARIABLE normalDir)
+            cmake_path(ABSOLUTE_PATH ROOT NORMALIZE OUTPUT_VARIABLE normalRoot)
+            if(NOT normalDir STREQUAL "${normalRoot}/src" AND NOT normalDir STREQUAL "${normalRoot}/include")
+                list(APPEND tidyArgs "-isystem${dir}")
+            endif()
+        endforeach()
+        foreach(definition IN LISTS LINT_DEFINITIONS)
+            list(APPEND tidyArgs "-D${definition}")
+        endforeach()
     else()
-        message(STATUS "lint: clang-tidy (no compilation database, using default flags)")
-        set(tidyArgs -- -std=c++23 "-I${ROOT}/include" "-I${ROOT}/src/lib")
+        message(STATUS "lint: clang-tidy (no compilation database, using default flags; configure the build first)")
+        set(tidyArgs -- -std=c++23 "-I${ROOT}/include" "-I${ROOT}/src")
     endif()
 
     foreach(file IN LISTS TIDY_FILES)
+        #Enable for diagnostics
+        #message("${CLANG_TIDY} --quiet ${file} ${tidyArgs}")
         execute_process(
             COMMAND "${CLANG_TIDY}" --quiet "${file}" ${tidyArgs}
             WORKING_DIRECTORY "${ROOT}"

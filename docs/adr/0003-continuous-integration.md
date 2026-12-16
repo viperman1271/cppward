@@ -18,8 +18,11 @@ to `master`, tags named `X.Y.Z` and manual runs. Its stages run in order, each o
 before passed:
 
 1. **Lint**: `cmake -P cmake/lint.cmake` on `ubuntu-24.04` and `windows-2025`, with LLVM pinned
-   to 20 (apt.llvm.org on Linux, Chocolatey `llvm` 20.1.8 on Windows). Linux configures with
-   Clang first so clang-tidy has a compilation database; Windows uses the fallback flags.
+   to 20 on Linux (apt.llvm.org) and 22.1.8 on Windows (Chocolatey `llvm`), because the runner's
+   MSVC standard library requires Clang 22 or newer. Both configure first
+   so clang-tidy sees the LLVM, Clang and vcpkg headers: Linux with Clang, which writes a
+   compilation database, and Windows with the Visual Studio generator, which writes
+   `build/lint-flags.cmake` instead.
 2. **Build**: Release with the default generator of each platform: Windows MSVC, Linux GCC 14
    and Linux Clang 20.
 3. **Test**: not run yet, as there are no tests. A ctest job is added with the first test.
@@ -54,4 +57,5 @@ A new push to a pull request cancels its previous run; runs on `master` and on t
   branch can put binaries in it. How vcpkg behaves while the cache server is unreachable has not
   been tested yet.
 - The `latest` tag is rewritten on every push to `master`; it must not be used as a version.
-- The Windows lint has no compilation database, so clang-tidy there sees no vcpkg include paths.
+- The Windows lint has no compilation database; clang-tidy there gets the include directories and
+  definitions of the `cppward` target from `build/lint-flags.cmake`, not per-file flags.
