@@ -39,8 +39,10 @@ jobs:
         include:
           - name: Linux
             os: ubuntu-24.04
+            cxx: clang++-20
           - name: Windows
             os: windows-2025
+            cxx: ""
 
     steps:
       - name: Check out
@@ -64,23 +66,28 @@ jobs:
       - name: Install LLVM
         uses: ./.github/actions/install-llvm
 
-      # On Linux, configure with Clang so clang-tidy gets a compilation database
-      # (build/compile_commands.json). The Visual Studio generator on Windows writes none, so
-      # lint.cmake falls back to the flags from CMakeLists.txt there (docs/adr/0002-linting.md).
+      # Configure so clang-tidy sees the LLVM, Clang and vcpkg headers. On Linux, Clang gives a
+      # compilation database (build/compile_commands.json). The Visual Studio generator on
+      # Windows writes none, so lint.cmake reads build/lint-flags.cmake, which configuring
+      # writes from CMakeLists.txt (docs/adr/0002-linting.md).
       - name: Set up vcpkg
-        if: runner.os == 'Linux'
         uses: ./.github/actions/setup-vcpkg
         with:
           cache-token: ${{ secrets.VCPKG_CACHE_APIKEY }}
 
       - name: Configure
-        if: runner.os == 'Linux'
         shell: pwsh
-        run: >
-          cmake -S . -B build
-          -DCMAKE_BUILD_TYPE=Release
-          -DCMAKE_CXX_COMPILER=clang++-20
-          "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+        env:
+          CXX_COMPILER: ${{ matrix.cxx }}
+        run: |
+          $arguments = @(
+              "-S", ".", "-B", "build",
+              "-DCMAKE_BUILD_TYPE=Release",
+              "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+          )
+          if ($env:CXX_COMPILER) { $arguments += "-DCMAKE_CXX_COMPILER=$env:CXX_COMPILER" }
+          cmake @arguments
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Lint
         run: cmake -P cmake/lint.cmake
