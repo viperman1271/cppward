@@ -3,7 +3,7 @@
 #   lint     coding standards (cmake/lint.cmake) on Linux and Windows
 #   build    Release builds: Windows MSVC, Linux GCC, Linux Clang; runs only if lint passes
 #   CI       one result for branch protection to require
-#   deploy   master pushes update the 'latest' prerelease; X.Y.Z tags create a draft Release
+#   deploy   master pushes update the 'latest' prerelease; vX.Y.Z tags create a draft Release
 #
 # LLVM comes from its official release archives, not from vcpkg, which would build it from source:
 # that takes longer than the runners allow. See docs/adr/0006-prebuilt-llvm-in-ci.md.
@@ -63,8 +63,8 @@ jobs:
           cmakeVersion="$(sed -nE 's/^project\(cppward VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt | tr -d '\r')"
           vcpkgVersion="$(jq -r '.version' vcpkg.json)"
           echo "tag: $TAG, CMakeLists.txt: $cmakeVersion, vcpkg.json: $vcpkgVersion"
-          if [ "$TAG" != "$cmakeVersion" ] || [ "$TAG" != "$vcpkgVersion" ]; then
-              echo "::error::Tag $TAG does not match the version in CMakeLists.txt ($cmakeVersion) and vcpkg.json ($vcpkgVersion)."
+          if [ "$TAG" != "v$cmakeVersion" ] || [ "$TAG" != "v$vcpkgVersion" ]; then
+              echo "::error::Tag $TAG does not match v$cmakeVersion (CMakeLists.txt) and v$vcpkgVersion (vcpkg.json)."
               exit 1
           fi
 

@@ -14,7 +14,7 @@ every machine used whatever vcpkg commit it had cloned.
 ## Decision
 
 One GitHub Actions workflow, `.github/workflows/ci.yml`, runs on pushes to `master`, pull requests
-to `master`, tags named `X.Y.Z` and manual runs. Its stages run in order, each only if the one
+to `master`, tags named `vX.Y.Z` and manual runs. Its stages run in order, each only if the one
 before passed:
 
 1. **Lint**: `cmake -P cmake/lint.cmake` on `ubuntu-24.04` and `windows-2025`, with LLVM pinned
@@ -29,7 +29,7 @@ before passed:
 4. **Deploy**, on pushes only:
    - `master`: the `latest` tag is moved to the commit and the `latest` prerelease's assets are
      replaced, unless `master` has already moved on.
-   - `X.Y.Z` tags: the tag must match the version in `CMakeLists.txt` and `vcpkg.json`, checked
+   - `vX.Y.Z` tags: `X.Y.Z` must match the version in `CMakeLists.txt` and `vcpkg.json`, checked
      during lint. A draft Release with generated notes is created; a human publishes it.
 
    Assets are the Windows MSVC build (`cppward-windows-x64.zip`) and the Linux Clang build
