@@ -11,7 +11,7 @@ inputs:
   windows-version:
     description: Exact Chocolatey 'llvm' package version installed on Windows.
     required: false
-    default: "20.1.8"
+    default: "22.1.8"
 
 runs:
   using: composite
