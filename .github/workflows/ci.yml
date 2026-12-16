@@ -265,7 +265,7 @@ jobs:
         with:
           name: tests-${{ matrix.name }}
 
-      # The test for pedantic.cpp does not pass yet. Remove --exclude-regex once it does.
+      # The test for pedantic.cpp does not pass yet. Uncomment it in src/tests/test_inputs.cpp once it does.
       - name: Test
         shell: bash
         run: |
