@@ -115,7 +115,7 @@ jobs:
       matrix:
         include:
           - name: Windows MSVC
-            os: windows-2025
+            os: windows-2022
             triplet: x64-windows-static
             cxx: ""
             asset: cppward-windows-x64.zip
