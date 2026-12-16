@@ -475,8 +475,8 @@ private:
 } // namespace CppWard
 
 // Declared simply to silence wearnings/errors from clang about any unknown parameters;
-static llvm::cl::opt<bool> g_VerboseOpt("verbose", llvm::cl::desc("Print the arguments passed to clang-tidy"), llvm::cl::init(false)); // NOLINT(cert-err58-cpp)
-static llvm::cl::opt<std::string> g_ReportOpt("report", llvm::cl::desc("Outputs a json report to the given path"), llvm::cl::init(std::string{})); // NOLINT(cert-err58-cpp)
+static llvm::cl::opt<bool> g_VerboseOpt("verbose", llvm::cl::desc("Print the arguments passed to clang-tidy"), llvm::cl::init(false)); // NOLINT(cert-err58-cpp, bugprone-throwing-static-initialization)
+static llvm::cl::opt<std::string> g_ReportOpt("report", llvm::cl::desc("Outputs a json report to the given path"), llvm::cl::init(std::string{})); // NOLINT(cert-err58-cpp, bugprone-throwing-static-initialization)
 
 int main(int argc, const char** argv)
 {
