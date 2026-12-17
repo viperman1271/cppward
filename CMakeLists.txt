@@ -7,6 +7,21 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Dynamic analysis (docs/adr/0007-sanitizers.md): build everything here with AddressSanitizer and
+# UndefinedBehaviorSanitizer, and abort on the first finding so that the test fails
+option(CPPWARD_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer (GCC and Clang)" OFF)
+if(CPPWARD_SANITIZE)
+    if(MSVC)
+        message(FATAL_ERROR "CPPWARD_SANITIZE needs GCC or Clang on Linux; MSVC has no UndefinedBehaviorSanitizer.")
+    endif()
+    add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g)
+    add_link_options(-fsanitize=address,undefined)
+
+    # LLVM's allocator poisons its free memory, but only in code built with AddressSanitizer. The LLVM
+    # libraries are not, so they would hand out memory that cppward's code still sees as poisoned
+    set(CPPWARD_TEST_PROPERTIES PROPERTIES ENVIRONMENT "ASAN_OPTIONS=allow_user_poisoning=0")
+endif()
+
 # Every executable and library goes to bin/ (multi-config generators add a Debug/ or Release/ subfolder)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin)
@@ -153,7 +168,7 @@ if(BUILD_TESTING)
         target_compile_options(cppward_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
 
-    catch_discover_tests(cppward_tests)
+    catch_discover_tests(cppward_tests ${CPPWARD_TEST_PROPERTIES})
 
     # Unit tests: exercise project code directly, without running cppward
     add_executable(cppward_unit_tests

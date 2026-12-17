@@ -143,6 +143,10 @@ scripts configure a Debug build into `build/` and let CMake pick its default gen
 executables and libraries are written to `bin/` (multi-config generators such as Visual Studio add
 a `Debug/` or `Release/` subfolder).
 
+On Linux, configure with `-DCPPWARD_SANITIZE=ON` to build cppward and its tests with
+AddressSanitizer and UndefinedBehaviorSanitizer. Any finding fails the test that caused it. CI does
+this for every pull request and release ([ADR 0007](docs/adr/0007-sanitizers.md)).
+
 ## Layout
 
 | Path | Contents |
