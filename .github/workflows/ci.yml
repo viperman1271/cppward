@@ -9,7 +9,6 @@
 # LLVM comes from its official release archives, not from vcpkg, which would build it from source:
 # that takes longer than the runners allow. See docs/adr/0006-prebuilt-llvm-in-ci.md.
 #
-# The test for pedantic.cpp is skipped because it does not pass yet; see the test job.
 name: CI
 
 on:
