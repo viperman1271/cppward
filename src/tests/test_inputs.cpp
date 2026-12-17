@@ -94,6 +94,15 @@ TEST_CASE("cppward reports every reserved identifier in header.cpp")
     TestNumberOfExpectedIssues(EXPECTED_ISSUES, FILE_NAME);
 }
 
+TEST_CASE("cppward skips functions whose name is not an identifier")
+{
+    // Every '// ... : reserved' annotation: 2 in special_names.cpp
+    constexpr std::uint32_t EXPECTED_ISSUES = 2;
+    constexpr std::string_view FILE_NAME = "special_names.cpp";
+
+    TestNumberOfExpectedIssues(EXPECTED_ISSUES, FILE_NAME);
+}
+
 // TEST_CASE("cppward reports every reserved identifier in pedantic.cpp")
 // {
 //     // Every '// ... : reserved' annotation: 310 in pedantic.cpp and 54 in pedantic.hpp.
