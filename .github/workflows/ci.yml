@@ -3,7 +3,8 @@
 #   lint     coding standards (cmake/lint.cmake) on Linux and Windows
 #   build    Release builds: Windows MSVC, Linux GCC, Linux Clang; runs only if lint passes
 #   test     ctest on the output of each build; runs only if every build passes
-#   sanitize tests built with AddressSanitizer and UndefinedBehaviorSanitizer; runs only if lint passes
+#   sanitize tests and a short fuzzer run, built with AddressSanitizer and UndefinedBehaviorSanitizer;
+#            runs only if lint passes
 #   CI       one result for branch protection to require
 #   deploy   master pushes update the 'latest' prerelease; vX.Y.Z tags create a draft Release
 #
@@ -272,7 +273,8 @@ jobs:
           tar -xzf tests.tar.gz
           ctest --test-dir build -C Release --output-on-failure --no-tests=error
 
-  # Dynamic analysis. Nothing is published unless it passes. See docs/adr/0007-sanitizers.md.
+  # Dynamic analysis. Nothing is published unless it passes. See docs/adr/0007-sanitizers.md and
+  # docs/adr/0008-fuzzing.md.
   sanitize:
     name: Sanitize (Linux Clang)
     needs: lint
@@ -326,6 +328,16 @@ jobs:
           mkdir -p lib
           cp -r "$LLVM_ARCHIVE_DIR/lib/clang" lib/
           ctest --test-dir build --output-on-failure --no-tests=error
+
+      # The log says what the finding is; this is the input that reproduces it.
+      - name: Upload the fuzzer's findings
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-findings
+          path: build/fuzz-findings/
+          if-no-files-found: ignore
+          retention-days: 30
 
   # The single check to mark as required in master's branch protection.
   ci:

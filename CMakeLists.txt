@@ -17,6 +17,10 @@ if(CPPWARD_SANITIZE)
     add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g)
     add_link_options(-fsanitize=address,undefined)
 
+    # Assertions, which a Release build turns off: assert(), also in the LLVM headers, and the checks in
+    # libstdc++ (docs/adr/0008-fuzzing.md)
+    add_compile_options(-UNDEBUG -D_GLIBCXX_ASSERTIONS)
+
     # LLVM's allocator poisons its free memory, but only in code built with AddressSanitizer. The LLVM
     # libraries are not, so they would hand out memory that cppward's code still sees as poisoned
     set(CPPWARD_TEST_PROPERTIES PROPERTIES ENVIRONMENT "ASAN_OPTIONS=allow_user_poisoning=0")
@@ -186,6 +190,43 @@ if(BUILD_TESTING)
     endif()
 
     catch_discover_tests(cppward_unit_tests)
+
+    # Fuzzing (docs/adr/0008-fuzzing.md): run the checks on generated programs. libFuzzer comes with Clang
+    if(CPPWARD_SANITIZE AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        add_executable(cppward_fuzzer
+            src/cppward/clang/tidymain.cpp
+            src/cppward/reporting/report.cpp
+            src/tests/fuzz_checks.cpp
+        )
+
+        target_include_directories(cppward_fuzzer SYSTEM PRIVATE
+            ${LLVM_INCLUDE_DIRS}
+            ${CLANG_INCLUDE_DIRS}
+            ${CMAKE_CURRENT_BINARY_DIR}/generated
+        )
+        target_include_directories(cppward_fuzzer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_definitions(cppward_fuzzer PRIVATE ${CPPWARD_LLVM_DEFINITIONS})
+        target_link_libraries(cppward_fuzzer PRIVATE ${CPPWARD_TIDY_LIBRARIES} nlohmann_json::nlohmann_json)
+
+        target_compile_options(cppward_fuzzer PRIVATE -Wall -Wextra -Wpedantic -fsanitize=fuzzer)
+        target_link_options(cppward_fuzzer PRIVATE -fsanitize=fuzzer)
+        if(NOT LLVM_ENABLE_RTTI)
+            target_compile_options(cppward_fuzzer PRIVATE -fno-rtti)
+        endif()
+
+        # An input that causes a finding is saved in fuzz-findings/
+        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/fuzz-findings")
+        add_test(NAME cppward_fuzzer COMMAND cppward_fuzzer
+            -max_total_time=60
+            -max_len=512
+            -len_control=0
+            -timeout=30
+            -print_final_stats=1
+            "-artifact_prefix=${CMAKE_CURRENT_BINARY_DIR}/fuzz-findings/"
+        )
+        set_tests_properties(cppward_fuzzer ${CPPWARD_TEST_PROPERTIES})
+        set_tests_properties(cppward_fuzzer PROPERTIES TIMEOUT 300)
+    endif()
 endif()
 
 # Reformats every C++ file with clang-format: cmake --build build --target format

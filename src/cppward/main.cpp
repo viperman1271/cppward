@@ -80,6 +80,13 @@ namespace
 
     return true;
 }
+
+[[nodiscard]] llvm::StringRef GetIdentifierName(const clang::NamedDecl* const decl)
+{
+    const clang::IdentifierInfo* const identifier = decl->getIdentifier();
+
+    return identifier != nullptr ? identifier->getName() : llvm::StringRef{};
+}
 } // namespace
 
 class DoubleUnderscoreIdentifierCheck final : public clang::tidy::ClangTidyCheck
@@ -188,7 +195,7 @@ public:
 
     void Validate(const clang::NamedDecl* const decl, const clang::SourceManager& sourceManager)
     {
-        const llvm::StringRef name = decl->getName();
+        const llvm::StringRef name = GetIdentifierName(decl);
 
         if (ContainsDoubleUnderscore(name) && IsReportingDecl(decl, sourceManager) && !m_Report.Exists(decl->getLocation().getHashValue(), Report::IncidentType::PedanticDoubleUnderscore))
         {
@@ -327,7 +334,7 @@ public:
 
     void Validate(const clang::NamedDecl* const decl, const clang::SourceManager& sourceManager)
     {
-        const llvm::StringRef name = decl->getName();
+        const llvm::StringRef name = GetIdentifierName(decl);
 
         // Names containing '__' are reported by DoubleUnderscoreIdentifierCheck.
         if (StartsWithUnderscoreUppercase(name) && !ContainsDoubleUnderscore(name) && IsReportingDecl(decl, sourceManager) && !m_Report.Exists(decl->getLocation().getHashValue(), Report::IncidentType::PedanticUnderscoreUppercase))
@@ -419,7 +426,7 @@ public:
 
     void Validate(const clang::NamedDecl* const decl, const clang::SourceManager& sourceManager)
     {
-        const llvm::StringRef name = decl->getName();
+        const llvm::StringRef name = GetIdentifierName(decl);
 
         // Only names declared in the global namespace (extern "C" blocks are transparent). Names containing '__' or
         // starting with '_' and an uppercase letter are reserved everywhere and reported by the stricter checks.
