@@ -17,6 +17,10 @@ if(CPPWARD_SANITIZE)
     add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g)
     add_link_options(-fsanitize=address,undefined)
 
+    # Assertions, which a Release build turns off: assert(), also in the LLVM headers, and the checks in
+    # libstdc++ (docs/adr/0008-fuzzing.md)
+    add_compile_options(-UNDEBUG -D_GLIBCXX_ASSERTIONS)
+
     # LLVM's allocator poisons its free memory, but only in code built with AddressSanitizer. The LLVM
     # libraries are not, so they would hand out memory that cppward's code still sees as poisoned
     set(CPPWARD_TEST_PROPERTIES PROPERTIES ENVIRONMENT "ASAN_OPTIONS=allow_user_poisoning=0")

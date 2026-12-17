@@ -22,6 +22,10 @@ clang-tidy driver ([ADR 0005](0005-vendored-clang-tidy-driver.md)) has many opti
 - The checks run through clang-tidy's `runClangTidy`, in one process and on an in-memory file system.
 - Before the first input, the target checks that a known program gives the expected number of issues,
   so that it cannot pass without running the checks.
+- `CPPWARD_SANITIZE` also turns on assertions, in Release builds too: `assert()` in cppward and in the
+  LLVM headers it compiles (`-UNDEBUG`), and the checks in libstdc++ (`-D_GLIBCXX_ASSERTIONS`). Wrong
+  use of an API then fails the test or the fuzzer run. Published binaries are built without them, and
+  the prebuilt LLVM libraries keep the assertions they were built with.
 - The target includes `main.cpp`, with `main` renamed, because the checks are defined there. Moving
   them to files of their own would remove the need for it.
 - ctest runs the fuzzer for 60 seconds, so the `Sanitize` CI job does too. Every run starts from a new
