@@ -148,6 +148,16 @@ On Linux, configure with `-DCPPWARD_SANITIZE=ON` to build cppward and its tests 
 AddressSanitizer and UndefinedBehaviorSanitizer. Any finding fails the test that caused it. CI does
 this for every pull request and release ([ADR 0007](docs/adr/0007-sanitizers.md)).
 
+With Clang, that build also has a fuzzer, `cppward_fuzzer`, which runs the checks on generated
+programs. ctest runs it for one minute ([ADR 0008](docs/adr/0008-fuzzing.md)). To run it for longer,
+or to reproduce a finding and print the program that caused it:
+
+```bash
+export ASAN_OPTIONS=allow_user_poisoning=0
+bin/cppward_fuzzer -max_len=512 -max_total_time=3600
+CPPWARD_FUZZ_PRINT=1 bin/cppward_fuzzer crash-<hash>
+```
+
 ## Layout
 
 | Path | Contents |
