@@ -14,17 +14,13 @@
             "dependencies": [
                 {
                     "name": "llvm",
-                    "default-features": false,
-                    "features": [ "clang-tools-extra", "target-x86" ]
+                    "features": [ "clang-tools-extra" ]
                 }
             ]
         },
         "llvm-archive": {
             "description": "Libraries the official LLVM release archives link but do not contain (CI)",
-            "dependencies": [
-                "zlib",
-                "zstd"
-            ]
+            "dependencies": [ "zlib", "zstd" ]
         }
     }
 }

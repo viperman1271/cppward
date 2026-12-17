@@ -41,7 +41,7 @@ formatting, language use and the review checklist. Read them before your first c
    New functionality comes with automated tests in `src/tests/`, in the same pull request
    (section 10 of the coding standards).
 3. Build it (`bootstrap.bat` or `bootstrap.sh`, then `cmake --build build`) and run the tests
-   once there are any.
+   (`ctest --test-dir build -C Debug`).
 4. Lint it with `cmake -P cmake/lint.cmake` (needs LLVM 20 or newer on `PATH`) and fix every
    finding; `cmake --build build --target format` applies clang-format.
 5. Review everything yourself before you ask anyone else to: read the whole diff, including
