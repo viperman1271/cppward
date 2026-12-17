@@ -1,5 +1,6 @@
 # cppward
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18255/badge)](https://www.bestpractices.dev/projects/18255)
 [![CI](https://github.com/viperman1271/cppward/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/viperman1271/cppward/actions/workflows/ci.yml)
 
 cppward finds C++ safety bugs that compilers accept without complaint. It is a command-line tool
