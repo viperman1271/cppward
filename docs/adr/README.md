@@ -14,3 +14,4 @@ Each ADR has these sections: Status, Context, Decision, Consequences.
 | [0004](0004-plain-enum-in-tests.md) | Plain enum allowed in test inputs | Accepted |
 | [0005](0005-vendored-clang-tidy-driver.md) | Vendored clang-tidy driver | Accepted |
 | [0006](0006-prebuilt-llvm-in-ci.md) | Prebuilt LLVM in CI | Accepted |
+| [0007](0007-sanitizers.md) | Dynamic analysis with sanitizers | Accepted |
